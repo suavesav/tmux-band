@@ -629,15 +629,32 @@ export function dragMove(drag, { y, rows, height, zoomed = false, now, focus = n
   else if (y >= shown.at(-1).from && next.start + shown.length < items.length) next.start += 1;
   shown = spans(items, { height, start: next.start, zoomed });
   const over = (shown.filter((s) => y >= s.from).at(-1) || shown[0]).key;
-  if (over !== next.id) {
-    next.order = isHead(next.id) ? moveSection(items, next.id, over) : moveId(items.map((i) => i.key), next.id, over);
+  if (over === next.id) return next;
+  if (!isHead(next.id)) {
+    next.order = moveId(items.map((i) => i.key), next.id, over);
+    next.moved = true;
+    return next;
+  }
+  const order = moveSection(items, next.id, over);
+  if (order.join('\n') !== next.order.join('\n') && settles(order, next.id, y, { rows, focus, height, start: next.start, zoomed })) {
+    next.order = order;
     next.moved = true;
   }
   return next;
 }
 
+// Whether line y, in the view of `order`, is on the held section, an
+// ungrouped row or below the list.
+function settles(order, head, y, { rows, focus, height, start, zoomed }) {
+  const items = listItems({ rows, focus, order });
+  const under = spans(items, { height, start, zoomed }).filter((s) => y >= s.from).at(-1);
+  if (!under || y > under.to) return true;
+  const group = items.find((i) => i.key === under.key).group;
+  return !group || group === head.slice(2);
+}
+
 // What a release does: { kind: 'select', id } for a row that never moved,
-// { kind: 'rename', group } for a head that never engaged, { kind: 'move',
+// { kind: 'rename', group } for a head whose order never changed, { kind: 'move',
 // id, args, moves, group, created }, else { kind: 'none' }. `group`
 // is null when it stays. A section lists its rows in tmux's order, so `args`
 // names a neighbour from the row's own section, and is null when tmux
@@ -646,7 +663,7 @@ export function dragEnd(drag, rows, focus = null) {
   if (drag && isHead(drag.id)) {
     const group = drag.id.slice(2);
     if (!rows.some((r) => r.group === group)) return { kind: 'none' };
-    if (!drag.engaged) return { kind: 'rename', group };
+    if (!drag.moved) return { kind: 'rename', group };
     const names = listItems({ rows, focus, order: drag.order }).filter((i) => i.kind === 'head').map((i) => i.group);
     const moves = sectionMoves(rows, names, group);
     return moves.length ? { kind: 'move', id: drag.id, args: null, moves, group: null, created: false } : { kind: 'none' };

@@ -663,9 +663,30 @@ test('a held head draws on the drag background and never drops on the new group 
   assert.equal(groupDrag('g:web', 6, [[2, 300]], { zoomed: true }).drop, null);
 });
 
-test('under a focus a head drag moves nothing', () => {
+test('under a focus a head drag moves nothing and renames on release', () => {
   const drag = groupDrag('g:web', 4, [[12, 300]], { focus: 'web' });
-  assert.deepEqual(dragEnd(drag, GROUPED, 'web'), { kind: 'none' });
+  assert.deepEqual(dragEnd(drag, GROUPED, 'web'), { kind: 'rename', group: 'web' });
+});
+
+test('a short section dragged into a taller one stays once it crosses, line by line', () => {
+  // web spans lines 11-20, api 21-26.
+  const steps = [21, 20, 19, 18, 17, 16, 15, 14, 13, 12].map((y, i) => [y, 300 + i * 10]);
+  let drag = dragBegin({ id: 'g:api', y: 22, rows: GROUPED, height: 40, now: 0 });
+  const above = [];
+  for (const [y, now] of steps) {
+    drag = dragMove(drag, { y, now, rows: GROUPED, height: 40 });
+    above.push(drag.order.indexOf('g:api') < drag.order.indexOf('g:web'));
+  }
+  assert.deepEqual(above, [false, false, false, false, false, true, true, true, true, true]);
+  let table = dragBegin({ id: 'g:web', y: 6, rows: GROUPED, height: 40, zoomed: true, now: 0 });
+  for (const [y, now] of [[7, 300], [8, 310], [9, 320], [10, 330]]) table = dragMove(table, { y, now, rows: GROUPED, height: 40, zoomed: true });
+  assert.deepEqual(table.order, ['@1', '@3', 'g:api', '@4', 'g:web', '@2', '@5']);
+});
+
+test('a slow head press that slips onto its own row still renames', () => {
+  const slip = groupDrag('g:web', 12, [[13, 400]]);
+  assert.equal(slip.engaged, true);
+  assert.deepEqual(dragEnd(slip, GROUPED), { kind: 'rename', group: 'web' });
 });
 
 test('sectionMoves keeps the windows in tmux order and skips a group already in place', () => {
