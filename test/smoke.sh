@@ -63,6 +63,45 @@ t send-keys -t "$win.1" Enter
 sleep 3
 check "exiting the shell closes the window" '! t list-windows -t "=band" -F "#{window_id}" | grep -qx "$win"'
 
+# Dragging a group head moves its windows together: apply sectionMoves through
+# releaseCmds on the real server and read the head order back from listItems.
+cat > "$TMP/order.mjs" <<'EOF'
+const [, , root, mode, group, ...names] = process.argv;
+const { parseWindows, listItems, sectionMoves, releaseCmds, chain } = await import(`${root}/sidebar-core.mjs`);
+let input = '';
+for await (const chunk of process.stdin) input += chunk;
+const rows = parseWindows(input);
+if (mode === 'heads') {
+  console.log(listItems({ rows }).filter((i) => i.kind === 'head').map((i) => i.group).join(','));
+} else {
+  const end = { id: `g:${group}`, args: null, moves: sectionMoves(rows, names, group), group: null, created: false };
+  console.log(chain(releaseCmds(end, { rows })).join('\n'));
+}
+EOF
+tab=$(printf '\t')
+fmt="#{window_id}${tab}#{window_active}${tab}${tab}${tab}${tab}${tab}${tab}${tab}${tab}#{@band_group}${tab}#{window_name}"
+for spec in u1: w1:web u2: a1:api w2:web d1:db; do
+  g=${spec#*:}
+  w=$(t new-window -d -P -F '#{window_id}' -t "=band:" -n "${spec%%:*}")
+  [ -n "$g" ] && t set-option -w -t "$w" @band_group "$g"
+done
+heads() { t list-windows -t "=band" -F "$fmt" | node "$TMP/order.mjs" "$ROOT" heads; }
+regroup() {
+  local group=$1 line
+  shift
+  local args=()
+  while IFS= read -r line; do args+=("$line"); done < <(t list-windows -t "=band" -F "$fmt" | node "$TMP/order.mjs" "$ROOT" moves "$group" "$@")
+  [ "${#args[@]}" -gt 0 ] && t "${args[@]}"
+  return 0
+}
+check "groups start in the order of their first window" '[ "$(heads)" = "web,api,db" ]'
+regroup api api web db
+check "a middle group moves first" '[ "$(heads)" = "api,web,db" ]'
+regroup api web db api
+check "a group moves last" '[ "$(heads)" = "web,db,api" ]'
+regroup api api web db
+check "the last group moves first" '[ "$(heads)" = "api,web,db" ]'
+
 bash "$B/install.sh" --uninstall >/dev/null
 check "uninstall removes the link" '[ ! -e "$band" ]'
 

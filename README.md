@@ -38,6 +38,7 @@ Then use the mouse:
 | drag a row | reorder the list |
 | drag a row onto `new group` | start a group with it; type the group's name and press Enter |
 | drag a row across a group's name | move it into or out of that group |
+| drag a group's name | move the whole group, with its sessions |
 | a group's name | rename the group |
 | `◎` beside a group | show only that group in every sidebar; `◉` shows them all again |
 | drag the sidebar's edge | make it wider or narrower (20 to 60 columns) |
