@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import {
   parseWindows, render, renderTable, layout, newLine, tableLayout, moveId, moveArgs, dragBegin, dragMove, dragEnd, dragView, dragExpired, DRAG_STALE_MS, widthStep, parseWidth, WIDTH_DEFAULT, WIDTH_MIN, WIDTH_MAX, hit, hitTable,
   needsConfirm, age, repoLabel, fit, textWidth, optionValue, nameOf, entryName, parsePrs, prValue, prBadge, prCell,
-  listItems, groupName, newGroupName, GROUP_MAX, chain, releaseCmds, renameCmds, editInput,
+  listItems, groupName, newGroupName, GROUP_MAX, chain, releaseCmds, renameCmds, editInput, sectionMoves,
 } from '../sidebar-core.mjs';
 
 const vectors = JSON.parse(fs.readFileSync(new URL('./vectors.json', import.meta.url), 'utf8'));
@@ -625,6 +625,82 @@ test('a drag under a focus lists only the group, and dragging above its head lea
   const within = groupDrag('@2', 6, [[10, 300]], { focus: 'web' });
   assert.deepEqual(within.order, ['g:web', '@5', '@2']);
   assert.deepEqual(dragEnd(within, GROUPED, 'web'), moved('@2', ['move-window', '-d', '-a', '-s', '@2', '-t', '@5']));
+});
+
+test('dragging a head moves its whole section, and tmux moves its windows together', () => {
+  const down = groupDrag('g:web', 12, [[24, 300]]);
+  assert.deepEqual(down.order, ['@1', '@3', 'g:api', '@4', 'g:web', '@2', '@5']);
+  assert.deepEqual(dragEnd(down, GROUPED), {
+    kind: 'move', id: 'g:web', args: null, group: null, created: false,
+    moves: [['move-window', '-d', '-a', '-s', '@2', '-t', '@4'], ['move-window', '-d', '-a', '-s', '@5', '-t', '@2']],
+  });
+  const up = groupDrag('g:api', 22, [[12, 300]]);
+  assert.deepEqual(up.order, ['@1', '@3', 'g:api', '@4', 'g:web', '@2', '@5']);
+  assert.deepEqual(dragEnd(up, GROUPED).moves, [['move-window', '-d', '-b', '-s', '@4', '-t', '@2']]);
+  const back = dragMove(up, { y: 26, rows: GROUPED, height: 40, now: 400 });
+  assert.deepEqual(back.order, LISTED);
+  assert.deepEqual(dragEnd(back, GROUPED), { kind: 'none' }, 'dragged away and back');
+  assert.deepEqual(groupDrag('g:web', 12, [[4, 300]]).order, LISTED, 'an ungrouped row stands for the first section');
+});
+
+test('a press on a head that never engages renames it', () => {
+  assert.deepEqual(dragEnd(groupDrag('g:api', 22, []), GROUPED), { kind: 'rename', group: 'api' });
+  assert.deepEqual(dragEnd(groupDrag('g:api', 22, [[23, 100]]), GROUPED), { kind: 'rename', group: 'api' }, 'a slip is still a click');
+  assert.deepEqual(dragEnd(groupDrag('g:gone', 22, []), GROUPED), { kind: 'none' });
+});
+
+test('a held head draws on the drag background and never drops on the new group box', () => {
+  const drag = groupDrag('g:api', 22, [[12, 300]]);
+  const raw = render({ ...dragView(GROUPED, drag, 300), width: 30, height: 40 }).split('\n');
+  const at = raw.findIndex((l) => strip(l).startsWith(' api'));
+  assert.ok(raw[at].startsWith('\x1b[48;5;239m') && raw[at].endsWith('\x1b[0m'));
+  assert.ok(!raw[raw.findIndex((l) => strip(l).startsWith(' web'))].includes('48;5;239'));
+  const table = renderTable({ ...dragView(GROUPED, drag, 300), width: 80, height: 40 }).split('\n');
+  assert.ok(table.find((l) => strip(l).startsWith(' api')).startsWith('\x1b[48;5;239m'));
+  const box = groupDrag('g:web', 12, [[newLine({ rows: GROUPED, height: 40 }) + 1, 300]]);
+  assert.equal(box.drop, null);
+  assert.deepEqual(box.order, ['@1', '@3', 'g:api', '@4', 'g:web', '@2', '@5'], 'below the list is the end');
+  assert.equal(groupDrag('g:web', 6, [[2, 300]], { zoomed: true }).drop, null);
+});
+
+test('under a focus a head drag moves nothing and renames on release', () => {
+  const drag = groupDrag('g:web', 4, [[12, 300]], { focus: 'web' });
+  assert.deepEqual(dragEnd(drag, GROUPED, 'web'), { kind: 'rename', group: 'web' });
+});
+
+test('a short section dragged into a taller one stays once it crosses, line by line', () => {
+  // web spans lines 11-20, api 21-26.
+  const steps = [21, 20, 19, 18, 17, 16, 15, 14, 13, 12].map((y, i) => [y, 300 + i * 10]);
+  let drag = dragBegin({ id: 'g:api', y: 22, rows: GROUPED, height: 40, now: 0 });
+  const above = [];
+  for (const [y, now] of steps) {
+    drag = dragMove(drag, { y, now, rows: GROUPED, height: 40 });
+    above.push(drag.order.indexOf('g:api') < drag.order.indexOf('g:web'));
+  }
+  assert.deepEqual(above, [false, false, false, false, false, true, true, true, true, true]);
+  let table = dragBegin({ id: 'g:web', y: 6, rows: GROUPED, height: 40, zoomed: true, now: 0 });
+  for (const [y, now] of [[7, 300], [8, 310], [9, 320], [10, 330]]) table = dragMove(table, { y, now, rows: GROUPED, height: 40, zoomed: true });
+  assert.deepEqual(table.order, ['@1', '@3', 'g:api', '@4', 'g:web', '@2', '@5']);
+});
+
+test('a slow head press that slips onto its own row still renames', () => {
+  const slip = groupDrag('g:web', 12, [[13, 400]]);
+  assert.equal(slip.engaged, true);
+  assert.deepEqual(dragEnd(slip, GROUPED), { kind: 'rename', group: 'web' });
+});
+
+test('sectionMoves keeps the windows in tmux order and skips a group already in place', () => {
+  const rows = [mk({ id: '@1', group: 'A' }), mk({ id: '@2', group: 'B' }), mk({ id: '@3', group: 'A' }), mk({ id: '@4' })];
+  assert.deepEqual(sectionMoves(rows, ['A', 'B'], 'A'), []);
+  assert.deepEqual(sectionMoves(rows, ['B', 'A'], 'B'), [['move-window', '-d', '-b', '-s', '@2', '-t', '@1']]);
+  assert.deepEqual(sectionMoves(rows, ['B', 'A'], 'A'), [
+    ['move-window', '-d', '-a', '-s', '@1', '-t', '@4'], ['move-window', '-d', '-a', '-s', '@3', '-t', '@1'],
+  ]);
+  assert.deepEqual(sectionMoves(rows, ['B', 'gone', 'A'], 'B'), [['move-window', '-d', '-b', '-s', '@2', '-t', '@1']]);
+  assert.deepEqual(sectionMoves(rows, ['A'], 'A'), [], 'a list missing a group compares only the groups it has');
+  const cmds = releaseCmds({ id: 'g:B', args: null, moves: sectionMoves(rows, ['B', 'A'], 'B'), group: null, created: false },
+    { rows: rows.map((r) => ({ ...r, active: r.id === '@3' })) });
+  assert.deepEqual(cmds, [['move-window', '-d', '-b', '-s', '@2', '-t', '@1'], ['move-window', '-r', '-t', '=band:'], ['select-window', '-t', '@3']]);
 });
 
 test('no group and no focus render exactly as before', () => {

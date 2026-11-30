@@ -6,7 +6,7 @@ import path from 'node:path';
 import {
   parseWindows, render, renderTable, hit, hitTable, needsConfirm, dragBegin, dragMove, dragEnd, dragView, dragExpired,
   repoLabel, optionValue, prValue, widthStep, parseWidth, WIDTH_DEFAULT, entryName,
-  groupName, chain, releaseCmds, renameCmds, editInput,
+  groupName, headKey, chain, releaseCmds, renameCmds, editInput,
 } from './sidebar-core.mjs';
 
 const [TMUX_BIN, SOCK] = process.argv.slice(2);
@@ -418,7 +418,7 @@ async function tickBody() {
     mine.state = 'seen';
   }
   if (confirm !== null && !rows.some((r) => r.id === confirm)) confirm = null;
-  if (drag && (dragExpired(drag, Date.now()) || !rows.some((r) => r.id === drag.id))) drag = null;
+  if (drag && (dragExpired(drag, Date.now()) || !rows.some((r) => r.id === drag.id || headKey(r.group) === drag.id))) drag = null;
   draw();
 }
 
@@ -540,8 +540,9 @@ function press(x, y) {
   }
   const { width, height } = size();
   const result = (zoomed ? hitTable : hit)({ x, y, rows, width, height, confirm, focus });
-  if (result.kind !== 'select') return click(x, y);
-  drag = dragBegin({ id: result.id, y, rows, height, zoomed, now: Date.now(), focus });
+  if (result.kind !== 'select' && result.kind !== 'rename') return click(x, y);
+  const id = result.kind === 'rename' ? headKey(result.group) : result.id;
+  drag = dragBegin({ id, y, rows, height, zoomed, now: Date.now(), focus });
   return Promise.resolve();
 }
 
@@ -556,6 +557,10 @@ async function release() {
   drag = null;
   const end = dragEnd(held, rows, focus);
   if (end.kind === 'select') return select(end.id);
+  if (end.kind === 'rename') {
+    startEdit(end.group);
+    return;
+  }
   if (end.kind === 'move') {
     confirm = null;
     const cmds = releaseCmds(end, { rows, focus });

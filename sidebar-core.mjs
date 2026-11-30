@@ -250,7 +250,9 @@ export function newGroupName(rows) {
 
 const focusOf = (rows, focus) => (focus && rows.some((r) => r.group === focus) ? focus : null);
 const rowItem = (row, group) => ({ kind: 'row', key: row.id, row, group });
-const headItem = (group) => ({ kind: 'head', key: `g:${group}`, group });
+export const headKey = (group) => `g:${group}`;
+const headItem = (group) => ({ kind: 'head', key: headKey(group), group });
+const isHead = (key) => String(key).startsWith('g:');
 
 // The list both views draw: ungrouped rows, then each group (in the order of
 // its first member) as a head and its rows. `order` is a drag's item keys; a
@@ -362,6 +364,8 @@ export function newLine({ rows, height, start = null, focus = null, order = null
 
 const dropTone = (text, drop) => (drop === 'new' ? `${DRAG_BG}${fg(FOCUS_COLOR, text)}${RESET}` : fg(DIM, text));
 
+const heldHead = (line, held) => (held ? `${DRAG_BG}${line}${RESET}` : line);
+
 // The BOX_LINES lines of the new group box, one column in from each side.
 function newGroupBox(width, drop) {
   const inner = width - 4;
@@ -381,7 +385,7 @@ export function render({ rows, width, height, confirm = null, now = 0, dragging 
   lines.push(fg(DIM, fit(summary + elsewhere, width)));
   for (const item of place(items, { height, start, zoomed: false, editing: edit?.group ?? null })) {
     if (item.kind === 'head') {
-      lines.push(fit('', width), headLine(item.group, width, on === item.group, edit?.group === item.group ? edit.text : null));
+      lines.push(fit('', width), heldHead(headLine(item.group, width, on === item.group, edit?.group === item.group ? edit.text : null), dragging === item.key));
       continue;
     }
     const { row } = item;
@@ -496,7 +500,7 @@ export function renderTable({ rows, width, height, confirm = null, now = 0, drag
   lines.push(fg(DIM, fit(' ' + cols.map((c) => fit(c.title, c.width)).join(''), width)));
   for (const item of place(items, { height, start, zoomed: true, editing: edit?.group ?? null })) {
     if (item.kind === 'head') {
-      lines.push(headLine(item.group, width, on === item.group, edit?.group === item.group ? edit.text : null));
+      lines.push(heldHead(headLine(item.group, width, on === item.group, edit?.group === item.group ? edit.text : null), dragging === item.key));
       continue;
     }
     const { row } = item;
@@ -557,9 +561,45 @@ export function moveArgs(order, id) {
     : ['move-window', '-d', '-a', '-s', id, '-t', order[at - 1]];
 }
 
-// A press on row `id` at line y. { id, order, start, drop, y, at, last,
-// engaged, moved }: `order` is the item keys listed at the press, `start` the
-// first item shown, held for the whole drag, `drop` 'new' over the new group box.
+// The keys of `items` with the section under `head` (its head and rows) moved
+// to where the section holding item `over` is; an ungrouped row stands for
+// the first section.
+export function moveSection(items, head, over) {
+  const lead = items.filter((i) => !i.group).map((i) => i.key);
+  const sections = new Map();
+  for (const i of items) if (i.group) sections.set(i.group, [...(sections.get(i.group) || []), i.key]);
+  const names = [...sections.keys()];
+  const to = items.find((i) => i.key === over)?.group || names[0];
+  return [...lead, ...moveId(names, head.slice(2), to).flatMap((n) => sections.get(n))];
+}
+
+// The tmux moves that list `group` where `names` (group names in their new
+// order) has it: its windows, in tmux order, before the first window of the
+// next group, else after the last window. Empty when tmux already has it.
+export function sectionMoves(rows, names, group) {
+  const current = [...new Set(rows.map((r) => r.group).filter(Boolean))];
+  const want = names.filter((n) => current.includes(n));
+  const have = current.filter((n) => want.includes(n));
+  if (!want.includes(group) || want.every((n, i) => n === have[i])) return [];
+  const members = rows.filter((r) => r.group === group).map((r) => r.id);
+  const next = want[want.indexOf(group) + 1];
+  if (next) {
+    const target = rows.find((r) => r.group === next).id;
+    return members.map((id) => ['move-window', '-d', '-b', '-s', id, '-t', target]);
+  }
+  let after = rows.filter((r) => r.group !== group).at(-1)?.id;
+  if (!after) return [];
+  return members.map((id) => {
+    const args = ['move-window', '-d', '-a', '-s', id, '-t', after];
+    after = id;
+    return args;
+  });
+}
+
+// A press on row `id`, or on a head (`id` its headKey), at line y. { id,
+// order, start, drop, y, at, last, engaged, moved }: `order` is the item keys
+// listed at the press, `start` the first item shown, held for the whole drag,
+// `drop` 'new' while a row is over the new group box.
 export function dragBegin({ id, y, rows, height, zoomed = false, now, focus = null }) {
   const items = listItems({ rows, focus });
   const first = spans(items, { height, start: null, zoomed })[0];
@@ -579,7 +619,7 @@ export function dragMove(drag, { y, rows, height, zoomed = false, now, focus = n
   }
   const items = listItems({ rows, focus, order: next.order });
   let shown = spans(items, { height, start: next.start, zoomed });
-  const box = zoomed ? y === 2 : y > newLineOf(place(items, { height, start: next.start, zoomed: false }));
+  const box = !isHead(next.id) && (zoomed ? y === 2 : y > newLineOf(place(items, { height, start: next.start, zoomed: false })));
   next.drop = box ? 'new' : null;
   if (box || !shown.length) return next;
   next.start = items.findIndex((i) => i.key === shown[0].key);
@@ -589,19 +629,45 @@ export function dragMove(drag, { y, rows, height, zoomed = false, now, focus = n
   else if (y >= shown.at(-1).from && next.start + shown.length < items.length) next.start += 1;
   shown = spans(items, { height, start: next.start, zoomed });
   const over = (shown.filter((s) => y >= s.from).at(-1) || shown[0]).key;
-  if (over !== next.id) {
+  if (over === next.id) return next;
+  if (!isHead(next.id)) {
     next.order = moveId(items.map((i) => i.key), next.id, over);
+    next.moved = true;
+    return next;
+  }
+  const order = moveSection(items, next.id, over);
+  if (order.join('\n') !== next.order.join('\n') && settles(order, next.id, y, { rows, focus, height, start: next.start, zoomed })) {
+    next.order = order;
     next.moved = true;
   }
   return next;
 }
 
+// Whether line y, in the view of `order`, is on the held section, an
+// ungrouped row or below the list.
+function settles(order, head, y, { rows, focus, height, start, zoomed }) {
+  const items = listItems({ rows, focus, order });
+  const under = spans(items, { height, start, zoomed }).filter((s) => y >= s.from).at(-1);
+  if (!under || y > under.to) return true;
+  const group = items.find((i) => i.key === under.key).group;
+  return !group || group === head.slice(2);
+}
+
 // What a release does: { kind: 'select', id } for a row that never moved,
-// { kind: 'move', id, args, group, created }, else { kind: 'none' }. `group`
+// { kind: 'rename', group } for a head whose order never changed, { kind: 'move',
+// id, args, moves, group, created }, else { kind: 'none' }. `group`
 // is null when it stays. A section lists its rows in tmux's order, so `args`
 // names a neighbour from the row's own section, and is null when tmux
 // already has the section in the previewed order.
 export function dragEnd(drag, rows, focus = null) {
+  if (drag && isHead(drag.id)) {
+    const group = drag.id.slice(2);
+    if (!rows.some((r) => r.group === group)) return { kind: 'none' };
+    if (!drag.moved) return { kind: 'rename', group };
+    const names = listItems({ rows, focus, order: drag.order }).filter((i) => i.kind === 'head').map((i) => i.group);
+    const moves = sectionMoves(rows, names, group);
+    return moves.length ? { kind: 'move', id: drag.id, args: null, moves, group: null, created: false } : { kind: 'none' };
+  }
   const row = drag && rows.find((r) => r.id === drag.id);
   if (!row) return { kind: 'none' };
   const ids = rows.map((r) => r.id);
@@ -634,9 +700,10 @@ export function releaseCmds(end, { rows, focus = null }) {
   const group = typeof end.group === 'string' ? groupName(end.group) : null;
   if (group) cmds.push(['set-option', '-w', '-t', end.id, '@band_group', group]);
   else if (group === '') cmds.push(['set-option', '-wu', '-t', end.id, '@band_group']);
-  if (end.args) {
+  const moves = end.moves?.length ? end.moves : end.args ? [end.args] : [];
+  if (moves.length) {
     const active = rows.find((r) => r.active)?.id;
-    cmds.push(end.args, ['move-window', '-r', '-t', '=band:'], ...(active ? [['select-window', '-t', active]] : []));
+    cmds.push(...moves, ['move-window', '-r', '-t', '=band:'], ...(active ? [['select-window', '-t', active]] : []));
   }
   if (end.created && focus) cmds.push(['set-option', '-gu', '@band_focus']);
   return cmds;
