@@ -13,7 +13,7 @@ const W = 30, PANE = 54, COLS = W + 1 + PANE, ROWS = 23;
 const CW = 7.8, LH = 17, PAD = 12, BAR = 28, CAP = 34;
 const NOW = 1763300000;
 const WIDE = 44;
-const COLOR = { 214: '#ffaf00', 71: '#5faf5f', 75: '#5fafff', 244: '#808080', 203: '#ff5f5f', 141: '#af87ff' };
+const COLOR = { 214: '#ffaf00', 71: '#5faf5f', 75: '#5fafff', 244: '#808080', 203: '#ff5f5f', 141: '#af87ff', 209: '#ff875f', 252: '#d0d0d0', 110: '#87afd7' };
 const FG = '#d0d0d0', BG = '#1c1c1c', ACTIVE = '#3a3a3a', DIM = '#808080', HI = '#ffffff';
 
 // One line of SGR text to [{ text, fg, bg, bold }].
@@ -60,9 +60,9 @@ const PANES = {
 };
 
 const base = (over = {}) => ({ tag: '', wait: '', model: '', pr: '', ...over });
-const s1 = (o) => base({ id: '@1', name: 'fix login redirect after SSO callback', repo: 'web-app · fix-login', model: 'sonnet · auto', ...o });
-const s2 = (o) => base({ id: '@2', name: 'write a test for migration 0042', repo: 'api · main', tag: 'work', model: 'opus · default', ...o });
-const s3 = (o) => base({ id: '@3', name: 'summarize PR feedback', repo: 'docs · review-fixes', state: 'done', since: NOW - 3600, pr: '318:m:p', ...o });
+const s1 = (o) => base({ id: '@1', name: 'fix login redirect after SSO callback', repo: 'web-app · fix-login', model: 'sonnet · auto', provider: 'claude', ...o });
+const s2 = (o) => base({ id: '@2', name: 'write a test for migration 0042', repo: 'api · main', tag: 'work', model: 'opus · default', provider: 'claude', ...o });
+const s3 = (o) => base({ id: '@3', name: 'summarize PR feedback', repo: 'docs · review-fixes', state: 'done', since: NOW - 3600, pr: '318:m:p', provider: 'claude', ...o });
 const s4 = (o) => base({ id: '@4', name: 'terminal', repo: 'web-app · fix-login', state: '', ...o });
 
 // ---- the timeline ----
@@ -192,7 +192,7 @@ wait(0.7);
 type(4, 2, PROMPT, 0.06);
 wait(0.4);
 const asked = t;
-const busy = (o) => four({ state: 'working', since: NOW + asked, model: 'sonnet · default', ...o });
+const busy = (o) => four({ state: 'working', since: NOW + asked, model: 'sonnet · default', provider: 'claude', ...o });
 show({ rows: [...after({ plain: true }), busy()], pane: PANES.thinking, w: WIDE });
 wait(1.3);
 show({ rows: [...after({ plain: true }), busy({ name: PROMPT })], pane: PANES.reading, w: WIDE });

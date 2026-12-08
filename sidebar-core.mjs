@@ -38,6 +38,16 @@ const LOOKS = {
 const UNKNOWN_LOOK = { mark: '·', color: DIM, label: '' };
 const look = (state) => (Object.hasOwn(LOOKS, state) ? LOOKS[state] : UNKNOWN_LOOK);
 
+// The CLI running in a window, from `@band_provider`, marked at the start of
+// its state line.
+export const PROVIDER_MARKS = {
+  claude: { mark: '✳', color: 209 },
+  codex: { mark: '⬡', color: 252 },
+  opencode: { mark: '▣', color: 110 },
+};
+const providerMark = (row) => (Object.hasOwn(PROVIDER_MARKS, row.provider ?? '') ? `${PROVIDER_MARKS[row.provider].mark} ` : '');
+const providerTone = (row, s) => (Object.hasOwn(PROVIDER_MARKS, row.provider ?? '') ? fg(PROVIDER_MARKS[row.provider].color, s) : s);
+
 const CI = {
   p: { mark: '✓', color: 71, word: 'passing' },
   f: { mark: '✗', color: 203, word: 'failing' },
@@ -45,7 +55,7 @@ const CI = {
 };
 
 const COLUMNS = [
-  { key: 'state', title: 'STATE', width: 19 },
+  { key: 'state', title: 'STATE', width: 21 },
   { key: 'session', title: 'SESSION', width: 16 },
   { key: 'repo', title: 'REPO · BRANCH', width: 30 },
   { key: 'pr', title: 'PR · CI', width: 28 },
@@ -165,12 +175,29 @@ export function parseWindows(stdout) {
       model: text(6),
       repo: text(7),
       pr: text(8),
-      group: text(9),
-      name: f.slice(10).join(' ').replace(CONTROL, ''),
+      provider: Object.hasOwn(PROVIDER_MARKS, f[9] ?? '') ? f[9] : '',
+      group: text(10),
+      name: f.slice(11).join(' ').replace(CONTROL, ''),
     });
   }
   return rows;
 }
+
+// One window's `list-panes -F '#{@band_provider}\t#{pane_current_command}'`
+// to { marked, provider }: `marked` when the window has a value (it is never
+// overwritten), else `provider` is the first pane command that names a CLI
+// in PROVIDER_MARKS, or ''.
+export function paneProvider(stdout) {
+  const panes = String(stdout ?? '').split('\n').filter(Boolean).map((l) => l.split('\t'));
+  if (panes.some(([value]) => value)) return { marked: true, provider: '' };
+  const found = panes.find(([, command]) => Object.hasOwn(PROVIDER_MARKS, command ?? ''));
+  return { marked: false, provider: found ? found[1] : '' };
+}
+
+// The tmux argv that sets `@band_provider` on window `id` while it is empty,
+// as one command, so a value a hook writes after the read stays.
+export const providerCmd = (id, provider) =>
+  ['if-shell', '-F', '-t', id, '#{==:#{@band_provider},}', `set-option -w -t ${id} @band_provider ${provider}`];
 
 // ---- pull requests ----
 
@@ -403,14 +430,15 @@ export function render({ rows, width, height, confirm = null, now = 0, dragging 
     if (confirm !== null && confirm === row.id) {
       lines.push(bg + fit(CONFIRM_TEXT, width) + RESET);
     } else {
-      const label = '   ' + stateText(row, now);
+      const lead = '   ' + providerMark(row);
+      const label = lead + stateText(row, now);
       const tag = row.tag ? ' ' + row.tag : '';
       const badge = prBadge(parsePrs(row.pr));
       const badgeText = badge && width - textWidth(badge.text) - 2 >= BADGE_MIN_ROOM ? ` ${badge.text} ` : '';
       const text = fit(label + tag, width - textWidth(badgeText));
       lines.push(
-        bg + fg(color, text.slice(0, label.length)) + fg(DIM, text.slice(label.length)) +
-        (badgeText ? fg(badge.color, badgeText) : '') + RESET,
+        bg + providerTone(row, text.slice(0, lead.length)) + fg(color, text.slice(lead.length, label.length)) +
+        fg(DIM, text.slice(label.length)) + (badgeText ? fg(badge.color, badgeText) : '') + RESET,
       );
     }
     lines.push(bg + fg(DIM, fit('   ' + row.repo, width)) + RESET);
@@ -468,10 +496,13 @@ function tableCell(col, row, now, held) {
   const { mark, color } = look(row.state);
   const w = col.width;
   switch (col.key) {
-    case 'state':
-      return held
-        ? fg(DRAG_LOOK.color, DRAG_LOOK.mark) + fg(color, fit(` ${stateText(row, now)}`, w - 1))
-        : fg(color, fit(`${mark} ${stateText(row, now)}`, w));
+    case 'state': {
+      const text = fit(`${held ? '' : mark} ${providerMark(row)}${stateText(row, now)}`, held ? w - 2 : w - 1);
+      const at = held ? 1 : 2;
+      const cut = at + providerMark(row).length;
+      return (held ? fg(DRAG_LOOK.color, DRAG_LOOK.mark) : '') + fg(color, text.slice(0, at)) +
+        providerTone(row, text.slice(at, cut)) + fg(color, text.slice(cut)) + ' ';
+    }
     case 'session': {
       const name = fit(row.name, w - 1);
       return (row.active ? bold(name) : name) + ' ';

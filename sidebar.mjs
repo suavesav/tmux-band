@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   parseWindows, render, renderTable, hit, hitTable, needsConfirm, dragBegin, dragMove, dragEnd, dragView, dragExpired,
-  repoLabel, optionValue, prValue, widthStep, parseWidth, WIDTH_DEFAULT, entryName,
+  repoLabel, optionValue, prValue, widthStep, parseWidth, WIDTH_DEFAULT, entryName, paneProvider, providerCmd,
   groupName, headKey, chain, releaseCmds, renameCmds, editInput,
 } from './sidebar-core.mjs';
 
@@ -26,7 +26,7 @@ const ESC = '\x1b';
 
 const LIST_FORMAT = [
   '#{window_id}', '#{window_active}', '#{@band_state}', '#{@band_tag}', '#{@band_since}',
-  '#{@band_wait}', '#{@band_model}', '#{@band_repo}', '#{@band_pr}', '#{@band_group}', '#{window_name}',
+  '#{@band_wait}', '#{@band_model}', '#{@band_repo}', '#{@band_pr}', '#{@band_provider}', '#{@band_group}', '#{window_name}',
 ].join('\t');
 const OWN_FORMAT = [
   '#{window_id}', '#{pane_width}', '#{window_panes}', '#{session_attached}',
@@ -79,6 +79,8 @@ let repoTicks = 0;
 let inactiveTicks = 0;
 let lastRepo = null;
 let repoBusy = false;
+// True once the own window has an `@band_provider`.
+let providerMarked = false;
 let opening = false;
 // dragBegin()'s value while a row is held.
 let drag = null;
@@ -145,6 +147,17 @@ async function noteRepo() {
   } finally {
     repoBusy = false;
   }
+}
+
+// The hooks also mark Claude Code windows: on macOS a native install reports
+// its version, not `claude`, as the pane's command.
+async function noteProvider() {
+  if (providerMarked || !ownWindow) return;
+  const out = await tmux(['list-panes', '-t', ownWindow, '-F', '#{@band_provider}\t#{pane_current_command}']);
+  if (out === null) return;
+  const { marked, provider } = paneProvider(out);
+  if (marked) providerMarked = true;
+  else if (provider) await tmux(providerCmd(ownWindow, provider));
 }
 
 // ---- PR poller ----
@@ -388,7 +401,10 @@ async function tickBody() {
   // A reply read before a zoom or unzoom carries the other state's width.
   if (zoomed || zoomFlag === '1') widthSeen = null;
   else await holdWidth({ own: Number(paneWidth), option: widthOption, windowWidth: Number(windowWidth), active, panes: Number(panes) });
-  if (repoTicks++ % 5 === 0) noteRepo().catch((e) => log(`repo: ${e?.stack || e}`));
+  if (repoTicks++ % 5 === 0) {
+    noteRepo().catch((e) => log(`repo: ${e?.stack || e}`));
+    noteProvider().catch((e) => log(`provider: ${e?.stack || e}`));
+  }
   kickPrs();
   if (unnamed === '1' && transcript) await nameWindow(transcript).catch((e) => log(`name: ${e?.stack || e}`));
   if (active) inactiveTicks = 0;
