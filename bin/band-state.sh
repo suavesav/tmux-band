@@ -42,4 +42,6 @@ if [ "$cur" != "$state" ]; then
   t set-option -w -t "$win" @band_state "$state" \; set-option -w -t "$win" @band_since "$(date +%s)" >/dev/null
 fi
 t set-option -w -t "$win" @band_wait "$wait" >/dev/null
+# The window runs Claude Code; a provider already set stays.
+[ -n "$state" ] && t if-shell -F -t "$win" '#{==:#{@band_provider},}' "set-option -w -t $win @band_provider claude" >/dev/null
 exit 0

@@ -57,6 +57,14 @@ t send-keys -t "$win.1" -l "echo '{}' | '$B/bin/band-state.sh' working"
 t send-keys -t "$win.1" Enter
 sleep 2
 check "a hook writes the window state" '[ "$(t show-options -wqv -t "$win" @band_state)" = working ]'
+check "a hook marks the window as Claude's" '[ "$(t show-options -wqv -t "$win" @band_provider)" = claude ]'
+coded=$("$band" new --no-attach -C "$TMP/work" -- codex)
+check "band new marks a codex window" '[ "$(t show-options -wqv -t "$coded" @band_provider)" = codex ]'
+mkdir -p "$TMP/bin" && cp "$(command -v sleep)" "$TMP/bin/opencode"
+t send-keys -t "$plain.1" -l "'$TMP/bin/opencode' 30"
+t send-keys -t "$plain.1" Enter
+sleep 7
+check "the sidebar marks a window from the CLI running in it" '[ "$(t show-options -wqv -t "$plain" @band_provider)" = opencode ]'
 
 t send-keys -t "$win.1" -l "exit"
 t send-keys -t "$win.1" Enter
@@ -79,7 +87,7 @@ if (mode === 'heads') {
 }
 EOF
 tab=$(printf '\t')
-fmt="#{window_id}${tab}#{window_active}${tab}${tab}${tab}${tab}${tab}${tab}${tab}${tab}#{@band_group}${tab}#{window_name}"
+fmt="#{window_id}${tab}#{window_active}${tab}${tab}${tab}${tab}${tab}${tab}${tab}${tab}${tab}#{@band_group}${tab}#{window_name}"
 for spec in u1: w1:web u2: a1:api w2:web d1:db; do
   g=${spec#*:}
   w=$(t new-window -d -P -F '#{window_id}' -t "=band:" -n "${spec%%:*}")

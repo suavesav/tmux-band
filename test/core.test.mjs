@@ -5,6 +5,7 @@ import {
   parseWindows, render, renderTable, layout, newLine, tableLayout, moveId, moveArgs, dragBegin, dragMove, dragEnd, dragView, dragExpired, DRAG_STALE_MS, widthStep, parseWidth, WIDTH_DEFAULT, WIDTH_MIN, WIDTH_MAX, hit, hitTable,
   needsConfirm, age, repoLabel, fit, textWidth, optionValue, nameOf, entryName, parsePrs, prValue, prBadge, prCell,
   listItems, groupName, newGroupName, GROUP_MAX, chain, releaseCmds, renameCmds, editInput, sectionMoves,
+  PROVIDER_MARKS, paneProvider, providerCmd,
 } from '../sidebar-core.mjs';
 
 const vectors = JSON.parse(fs.readFileSync(new URL('./vectors.json', import.meta.url), 'utf8'));
@@ -26,8 +27,8 @@ for (const c of vectors.cases) {
 
 test('render and renderTable default confirm and now', () => {
   const out = render({ rows: pick(3), width: 30, height: 11 });
-  assert.equal(strip(out).split('\n')[4], '   done work      #318 merged ');
-  assert.equal(strip(renderTable({ rows: pick(3), width: 60, height: 4 })).split('\n')[3].trimEnd(), ' ✓ done             summarize PR feedback                 ✕');
+  assert.equal(strip(out).split('\n')[4], '   ✳ done work    #318 merged ');
+  assert.equal(strip(renderTable({ rows: pick(3), width: 60, height: 4 })).split('\n')[3].trimEnd(), ' ✓ ✳ done             summarize PR feedback               ✕');
 });
 
 test('fit pads, truncates with an ellipsis and counts wide characters', () => {
@@ -373,19 +374,81 @@ test('hitTable', () => {
 
 test('parseWindows', () => {
   const out = [
-    '@1\t1\tinput\twork\t1763298140\tplan approval\topus · plan\tetl · main\t412:o:f\tweb\tplan the importer',
-    '@2\t0\t\t\t\t\t\t\t\t\tname\twith\ttabs',
+    '@1\t1\tinput\twork\t1763298140\tplan approval\topus · plan\tetl · main\t412:o:f\tcodex\tweb\tplan the importer',
+    '@2\t0\t\t\t\t\t\t\t\t\t\tname\twith\ttabs',
     'not a window\t1',
-    '@x\t1\tdone\t\t5\t\t\t\t\t\tbad id',
-    '@3\t0\tdone\tt\u0007ag\t12x\t\t\t\t\tg\u0007x\tbe\u001bll',
+    '@x\t1\tdone\t\t5\t\t\t\t\t\t\tbad id',
+    '@3\t0\tdone\tt\u0007ag\t12x\t\t\t\t\tclaude\tg\u0007x\tbe\u001bll',
     '',
   ].join('\n');
   assert.deepEqual(parseWindows(out), [
-    { id: '@1', active: true, state: 'input', tag: 'work', since: 1763298140, wait: 'plan approval', model: 'opus · plan', repo: 'etl · main', pr: '412:o:f', group: 'web', name: 'plan the importer' },
-    { id: '@2', active: false, state: '', tag: '', since: 0, wait: '', model: '', repo: '', pr: '', group: '', name: 'name with tabs' },
-    { id: '@3', active: false, state: 'done', tag: 'tag', since: 0, wait: '', model: '', repo: '', pr: '', group: 'gx', name: 'bell' },
+    { id: '@1', active: true, state: 'input', tag: 'work', since: 1763298140, wait: 'plan approval', model: 'opus · plan', repo: 'etl · main', pr: '412:o:f', provider: 'codex', group: 'web', name: 'plan the importer' },
+    { id: '@2', active: false, state: '', tag: '', since: 0, wait: '', model: '', repo: '', pr: '', provider: '', group: '', name: 'name with tabs' },
+    { id: '@3', active: false, state: 'done', tag: 'tag', since: 0, wait: '', model: '', repo: '', pr: '', provider: 'claude', group: 'gx', name: 'bell' },
   ]);
   assert.deepEqual(parseWindows(''), []);
+});
+
+// ---- provider marks ----
+
+test('parseWindows keeps only a provider PROVIDER_MARKS owns', () => {
+  const line = (provider) => `@1\t0\t\t\t\t\t\t\t\t${provider}\t\tw`;
+  const provider = (value) => parseWindows(line(value))[0].provider;
+  assert.deepEqual(['claude', 'codex', 'opencode'].map(provider), ['claude', 'codex', 'opencode']);
+  for (const bad of ['', 'gemini', 'Claude', ' codex', 'toString', '__proto__', 'constructor', 'hasOwnProperty']) assert.equal(provider(bad), '', bad);
+  assert.deepEqual(Object.keys(PROVIDER_MARKS), ['claude', 'codex', 'opencode']);
+});
+
+const fgOf = (n, s) => `\x1b[38;5;${n}m${s}\x1b[39m`;
+
+test('the compact state line starts with the provider mark in its color', () => {
+  const now = 10_000;
+  const row = (provider) => mk({ id: '@1', state: 'input', since: now - 600, name: 'n', provider });
+  const stateLine = (provider) => render({ rows: [row(provider)], width: 30, height: 12, now }).split('\n')[4];
+  assert.equal(strip(stateLine('claude')), '   ✳ needs input 10m          ');
+  assert.equal(strip(stateLine('codex')), '   ⬡ needs input 10m          ');
+  assert.equal(strip(stateLine('opencode')), '   ▣ needs input 10m          ');
+  assert.equal(strip(stateLine('')), '   needs input 10m            ');
+  assert.equal(strip(stateLine('toString')), '   needs input 10m            ');
+  assert.equal(strip(stateLine(undefined)), '   needs input 10m            ');
+  assert.ok(stateLine('claude').startsWith(fgOf(209, '   ✳ ') + fgOf(214, 'needs input 10m')));
+  assert.ok(stateLine('codex').startsWith(fgOf(252, '   ⬡ ') + fgOf(214, 'needs input 10m')));
+  assert.ok(stateLine('opencode').startsWith(fgOf(110, '   ▣ ') + fgOf(214, 'needs input 10m')));
+  assert.ok(stateLine('').startsWith('   ' + fgOf(214, 'needs input 10m')));
+});
+
+test('the table state cell holds a marked "needs input 10m" clear of SESSION', () => {
+  const now = 10_000;
+  const row = (provider, over = {}) => mk({ id: '@1', state: 'input', since: now - 600, name: 'session name', provider, ...over });
+  const line = (provider, opts = {}) => renderTable({ rows: [row(provider)], width: 120, height: 4, now, ...opts }).split('\n')[3];
+  assert.equal(strip(line('codex')).slice(0, 40), ' ● ⬡ needs input 10m  session name      ');
+  assert.equal(strip(line('')).slice(0, 40), ' ● needs input 10m    session name      ');
+  assert.equal(strip(line('gemini')).slice(0, 40), ' ● needs input 10m    session name      ');
+  assert.ok(line('codex').startsWith(' ' + fgOf(214, '● ') + fgOf(252, '⬡ ') + fgOf(214, 'needs input 10m ') + ' '));
+  assert.ok(line('claude').includes(fgOf(209, '✳ ')));
+  assert.ok(line('opencode').includes(fgOf(110, '▣ ')));
+  assert.ok(line('').startsWith(' ' + fgOf(214, '● ') + fgOf(214, 'needs input 10m   ') + ' '));
+  const held = line('codex', { dragging: '@1', order: ['@1'] });
+  assert.equal(strip(held).slice(0, 40), ' ↕ ⬡ needs input 10m  session name      ');
+  assert.ok(held.includes(fgOf(75, '↕') + fgOf(214, ' ') + fgOf(252, '⬡ ')));
+  const head = strip(renderTable({ rows: [row('codex')], width: 120, height: 3, now }).split('\n')[2]);
+  assert.equal(head.slice(0, 29), ' ' + 'STATE'.padEnd(21) + 'SESSION', 'STATE is 21 columns');
+});
+
+test('paneProvider reads a mark or the first pane running a known CLI', () => {
+  assert.deepEqual(paneProvider('\tnode\n\tcodex\n'), { marked: false, provider: 'codex' });
+  assert.deepEqual(paneProvider('\tnode\n\topencode\n\tcodex\n'), { marked: false, provider: 'opencode' });
+  assert.deepEqual(paneProvider('\tnode\n\tclaude\n'), { marked: false, provider: 'claude' });
+  assert.deepEqual(paneProvider('\tnode\n\t2.1.339\n'), { marked: false, provider: '' });
+  assert.deepEqual(paneProvider('\tnode\n\ttoString\n'), { marked: false, provider: '' });
+  assert.deepEqual(paneProvider('claude\tnode\nclaude\tcodex\n'), { marked: true, provider: '' });
+  assert.deepEqual(paneProvider('gemini\tcodex\n'), { marked: true, provider: '' }, 'any set value is kept');
+  assert.deepEqual(paneProvider(''), { marked: false, provider: '' });
+  assert.deepEqual(paneProvider(null), { marked: false, provider: '' });
+});
+
+test('providerCmd writes the provider only while the option is empty', () => {
+  assert.deepEqual(providerCmd('@4', 'codex'), ['if-shell', '-F', '-t', '@4', '#{==:#{@band_provider},}', 'set-option -w -t @4 @band_provider codex']);
 });
 
 // ---- groups ----

@@ -56,6 +56,7 @@ if [ -n "$owner" ] && [ "$owner" != "$id" ]; then
   rm -f "$REC/$owner" 2>/dev/null
 fi
 t set-option -w -t "$win" @band_session "$id" \; set-option -w -t "$win" @band_transcript "$(field transcript_path)" \; set-option -w -t "$win" @band_pid "$pid" >/dev/null
+t if-shell -F -t "$win" '#{==:#{@band_provider},}' "set-option -w -t $win @band_provider claude" >/dev/null
 cwd=$(field cwd)
 title=$(t display-message -p -t "$win" '#{window_name}')
 tag=$(t show-options -wqv -t "$win" @band_tag)

@@ -9,16 +9,16 @@ import { render, renderTable } from '../sidebar-core.mjs';
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const NOW = 1763300000;
 const rows = [
-  { id: '@1', active: false, state: 'input', tag: 'work', since: NOW - 31 * 60, wait: 'plan approval', model: 'opus · plan', repo: 'etl · main', pr: '', group: '', name: 'plan the importer' },
-  { id: '@2', active: true, state: 'input', tag: '', since: NOW - 4 * 60, wait: 'permission: Bash', model: 'sonnet · default', repo: 'web-app · fix-login', pr: '412:o:f', group: '', name: 'fix login redirect' },
-  { id: '@3', active: false, state: 'working', tag: '', since: NOW - 12 * 60, wait: '', model: '', repo: 'api · main', pr: '88:o:r,90:o:p', group: '', name: 'write migration test for 0042 rollback' },
-  { id: '@4', active: false, state: 'done', tag: 'work', since: NOW - 3600, wait: '', model: '', repo: 'docs · review-fixes', pr: '318:m:p', group: '', name: 'summarize PR feedback' },
-  { id: '@5', active: false, state: 'seen', tag: '', since: NOW - 2 * 86400, wait: '', model: '', repo: 'web · main', pr: '', group: '', name: '修复 bug 🐛 emoji' },
-  { id: '@6', active: false, state: '', tag: '', since: 0, wait: '', model: '', repo: 'scratch', pr: '7:c:', group: '', name: 'no state yet' },
-  { id: '@7', active: true, state: 'done', tag: '', since: NOW - 45, wait: '', model: '', repo: 'api · fix-ci', pr: '501:o:,502:o:p', group: '', name: 'retry flaky test' },
-  { id: '@8', active: false, state: 'input', tag: '', since: NOW - 9 * 60, wait: 'question', model: 'opus · default', repo: 'web-app · cache', pr: '', group: 'web', name: 'cache the token lookup' },
-  { id: '@9', active: false, state: 'working', tag: '', since: NOW - 2 * 60, wait: '', model: '', repo: 'web-app · auth-mw', pr: '77:o:p', group: 'web', name: 'move auth to middleware' },
-  { id: '@10', active: false, state: 'done', tag: '', since: NOW - 20 * 60, wait: '', model: '', repo: 'docs · release-2.4', pr: '', group: 'release prep', name: 'draft the 2.4 notes' },
+  { id: '@1', active: false, state: 'input', tag: 'work', since: NOW - 31 * 60, wait: 'plan approval', model: 'opus · plan', repo: 'etl · main', pr: '', provider: 'claude', group: '', name: 'plan the importer' },
+  { id: '@2', active: true, state: 'input', tag: '', since: NOW - 4 * 60, wait: 'permission: Bash', model: 'sonnet · default', repo: 'web-app · fix-login', pr: '412:o:f', provider: 'claude', group: '', name: 'fix login redirect' },
+  { id: '@3', active: false, state: 'working', tag: '', since: NOW - 12 * 60, wait: '', model: '', repo: 'api · main', pr: '88:o:r,90:o:p', provider: 'claude', group: '', name: 'write migration test for 0042 rollback' },
+  { id: '@4', active: false, state: 'done', tag: 'work', since: NOW - 3600, wait: '', model: '', repo: 'docs · review-fixes', pr: '318:m:p', provider: 'claude', group: '', name: 'summarize PR feedback' },
+  { id: '@5', active: false, state: 'seen', tag: '', since: NOW - 2 * 86400, wait: '', model: '', repo: 'web · main', pr: '', provider: '', group: '', name: '修复 bug 🐛 emoji' },
+  { id: '@6', active: false, state: '', tag: '', since: 0, wait: '', model: '', repo: 'scratch', pr: '7:c:', provider: 'codex', group: '', name: 'no state yet' },
+  { id: '@7', active: true, state: 'done', tag: '', since: NOW - 45, wait: '', model: '', repo: 'api · fix-ci', pr: '501:o:,502:o:p', provider: 'claude', group: '', name: 'retry flaky test' },
+  { id: '@8', active: false, state: 'input', tag: '', since: NOW - 9 * 60, wait: 'question', model: 'opus · default', repo: 'web-app · cache', pr: '', provider: 'claude', group: 'web', name: 'cache the token lookup' },
+  { id: '@9', active: false, state: 'working', tag: '', since: NOW - 2 * 60, wait: '', model: '', repo: 'web-app · auth-mw', pr: '77:o:p', provider: 'opencode', group: 'web', name: 'move auth to middleware' },
+  { id: '@10', active: false, state: 'done', tag: '', since: NOW - 20 * 60, wait: '', model: '', repo: 'docs · release-2.4', pr: '', provider: '', group: 'release prep', name: 'draft the 2.4 notes' },
 ];
 const strip = (s) => s.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '');
 const cases = [

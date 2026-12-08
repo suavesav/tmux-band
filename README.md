@@ -53,6 +53,7 @@ Close the terminal window whenever you want. The sessions keep running; `band` b
 - **● orange**: needs input. A permission prompt, a plan to approve, a question.
 - **◌ blue**: working.
 - **✓ green**: done, and you have not looked yet. It turns grey once you do.
+- **✳ ⬡ ▣** before the state: the CLI running there, Claude Code, codex or opencode.
 - What each session is about: the name you gave it, or its first prompt and then Claude's own title for it.
 - How long each session has been in that state.
 - The repo and branch it is in.
