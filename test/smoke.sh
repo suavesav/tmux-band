@@ -60,12 +60,11 @@ check "a hook writes the window state" '[ "$(t show-options -wqv -t "$win" @band
 check "a hook marks the window as Claude's" '[ "$(t show-options -wqv -t "$win" @band_provider)" = claude ]'
 coded=$("$band" new --no-attach -C "$TMP/work" -- codex)
 check "band new marks a codex window" '[ "$(t show-options -wqv -t "$coded" @band_provider)" = codex ]'
-mkdir -p "$TMP/bin" && cp "$(command -v sleep)" "$TMP/bin/opencode"
-t send-keys -t "$plain.1" -l "'$TMP/bin/opencode' 30"
+mkdir -p "$TMP/bin" && cp "$(command -v node)" "$TMP/bin/opencode"
+t send-keys -t "$plain.1" -l "'$TMP/bin/opencode' -e 'setTimeout(() => {}, 30000)'"
 t send-keys -t "$plain.1" Enter
 sleep 7
 check "the sidebar marks a window from the CLI running in it" '[ "$(t show-options -wqv -t "$plain" @band_provider)" = opencode ]'
-echo "DEBUG provider=[$(t show-options -wqv -t "$plain" @band_provider)]"; t list-panes -t "$plain" -F 'DEBUG #{pane_id} [#{pane_current_command}] #{pane_pid}'; t -V; ls -l "$(command -v sleep)"; tail -5 "$B/state/"*.log 2>/dev/null | head -20
 
 t send-keys -t "$win.1" -l "exit"
 t send-keys -t "$win.1" Enter
