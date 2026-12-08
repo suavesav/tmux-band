@@ -65,6 +65,7 @@ t send-keys -t "$plain.1" -l "'$TMP/bin/opencode' 30"
 t send-keys -t "$plain.1" Enter
 sleep 7
 check "the sidebar marks a window from the CLI running in it" '[ "$(t show-options -wqv -t "$plain" @band_provider)" = opencode ]'
+echo "DEBUG provider=[$(t show-options -wqv -t "$plain" @band_provider)]"; t list-panes -t "$plain" -F 'DEBUG #{pane_id} [#{pane_current_command}] #{pane_pid}'; t -V; ls -l "$(command -v sleep)"; tail -5 "$B/state/"*.log 2>/dev/null | head -20
 
 t send-keys -t "$win.1" -l "exit"
 t send-keys -t "$win.1" Enter
