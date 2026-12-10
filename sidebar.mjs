@@ -6,7 +6,7 @@ import path from 'node:path';
 import {
   parseWindows, render, renderTable, hit, hitTable, needsConfirm, dragBegin, dragMove, dragEnd, dragView, dragExpired,
   repoLabel, optionValue, prValue, widthStep, parseWidth, WIDTH_DEFAULT, entryName, paneProvider, providerCmd,
-  groupName, headKey, chain, releaseCmds, renameCmds, editInput,
+  groupName, headKey, chain, releaseCmds, renameCmds, editInput, themeCmds, parseTheme, scrollBy, startOf, layout, tableLayout,
 } from './sidebar-core.mjs';
 
 const [TMUX_BIN, SOCK] = process.argv.slice(2);
@@ -20,6 +20,8 @@ const B = path.resolve(path.dirname(SOCK), '..');
 const LOG = path.join(B, 'state', 'sidebar.log');
 // The width outlives the tmux server here; the option does not.
 const WIDTH_FILE = path.join(B, 'state', 'sidebar-width');
+// The theme, kept the same way.
+const THEME_FILE = path.join(B, 'state', 'sidebar-theme');
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const WINDOW_ID = /^@\d+$/;
 const ESC = '\x1b';
@@ -31,7 +33,7 @@ const LIST_FORMAT = [
 const OWN_FORMAT = [
   '#{window_id}', '#{pane_width}', '#{window_panes}', '#{session_attached}',
   '#{window_active}', '#{window_zoomed_flag}', '#{window_width}', '#{@band_sidebar_width}',
-  '#{@band_unnamed}', '#{pane_active}', '#{@band_session}', '#{@band_focus}', '#{@band_transcript}',
+  '#{@band_unnamed}', '#{pane_active}', '#{@band_session}', '#{@band_theme}', '#{@band_focus}', '#{@band_transcript}',
 ].join('\t');
 
 function findBin(name) {
@@ -94,6 +96,16 @@ let focusMissed = 0;
 // tick that read tmux before the edit began from cancelling it.
 let edit = null;
 let editEpoch = 0;
+// The theme drawn, and the one last applied to tmux. themeEpoch keeps a tick
+// that read `@band_theme` before a toggle from applying the old theme.
+let light = false;
+let themeApplied = null;
+let themeEpoch = 0;
+// The scroll, held as the key of the first item shown (null follows the
+// active row), and the active window and focus it was last checked against.
+let scrollKey = null;
+let scrollActive = null;
+let scrollFocus = null;
 
 const size = () => ({ width: process.stdout.columns || sidebarWidth, height: process.stdout.rows || 24 });
 
@@ -113,7 +125,8 @@ function draw() {
   if (quitting) return;
   const { width, height } = size();
   const now = Math.floor(Date.now() / 1000);
-  const lines = (zoomed ? renderTable : render)({ ...dragView(rows, drag, Date.now()), width, height, confirm, focus, edit, now }).split('\n');
+  const view = dragView(rows, drag, Date.now());
+  const lines = (zoomed ? renderTable : render)({ ...view, start: view.start ?? scrollStart(), width, height, confirm, focus, edit, light, now }).split('\n');
   const key = `${zoomed}:${width}:${height}`;
   let out = '';
   if (key !== lastDrawKey) out += `${ESC}[2J`;
@@ -377,11 +390,69 @@ async function holdWidth(reading) {
   }
 }
 
+// ---- theme ----
+
+function savedTheme() {
+  try {
+    return parseTheme(fs.readFileSync(THEME_FILE, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+function saveTheme(theme) {
+  if (savedTheme() === theme) return;
+  try {
+    fs.writeFileSync(`${THEME_FILE}.${process.pid}`, `${theme}\n`);
+    fs.renameSync(`${THEME_FILE}.${process.pid}`, THEME_FILE);
+  } catch { /* the next toggle tries again */ }
+}
+
+// Every sidebar re-applies the theme when `@band_theme` differs from what it
+// last applied; with the option unset, the file decides.
+async function holdTheme(option) {
+  const theme = parseTheme(option) ?? savedTheme() ?? 'dark';
+  light = theme === 'light';
+  if (themeApplied === theme) return;
+  if ((await tmux(chain(themeCmds(light)))) !== null) themeApplied = theme;
+}
+
+async function toggleTheme() {
+  themeEpoch++;
+  const theme = light ? 'dark' : 'light';
+  light = theme === 'light';
+  saveTheme(theme);
+  if ((await tmux(chain(themeCmds(light)))) !== null) themeApplied = theme;
+  themeEpoch++;
+}
+
+// ---- scrolling ----
+
+const scrollStart = () => startOf({ rows, focus, key: scrollKey });
+
+// A change of active window to one outside the scrolled view drops the scroll.
+function followActive() {
+  const active = rows.find((r) => r.active)?.id ?? null;
+  if (active === scrollActive) return;
+  scrollActive = active;
+  const start = scrollStart();
+  if (start === null || !active) return;
+  const shown = (zoomed ? tableLayout : layout)({ rows, height: size().height, start, focus });
+  if (!shown.some((s) => s.row?.id === active)) scrollKey = null;
+}
+
+function scrollView(delta) {
+  if (drag) return;
+  scrollKey = scrollBy({ rows, height: size().height, zoomed, focus, start: scrollStart(), delta });
+  draw();
+}
+
 // ---- tick ----
 
 async function tickBody() {
   const epoch = zoomEpoch;
   const edits = editEpoch;
+  const themes = themeEpoch;
   const own = line(await tmux(['display-message', '-p', '-t', PANE, OWN_FORMAT])).split('\t');
   // tmux 3.8 answers a gone pane with an empty line and status 0.
   if (!WINDOW_ID.test(own[0])) {
@@ -389,7 +460,7 @@ async function tickBody() {
     return;
   }
   failures = 0;
-  const [windowId, paneWidth, panes, attached, activeFlag, zoomFlag, windowWidth, widthOption = '', unnamed = '', paneActive = '', session = '', focusOption = '', ...transcriptParts] = own;
+  const [windowId, paneWidth, panes, attached, activeFlag, zoomFlag, windowWidth, widthOption = '', unnamed = '', paneActive = '', session = '', themeOption = '', focusOption = '', ...transcriptParts] = own;
   const transcript = transcriptParts.join('\t');
   ownWindow = windowId;
   focus = focusOption || null;
@@ -401,6 +472,7 @@ async function tickBody() {
   // A reply read before a zoom or unzoom carries the other state's width.
   if (zoomed || zoomFlag === '1') widthSeen = null;
   else await holdWidth({ own: Number(paneWidth), option: widthOption, windowWidth: Number(windowWidth), active, panes: Number(panes) });
+  if (themes === themeEpoch) await holdTheme(themeOption);
   if (repoTicks++ % 5 === 0) {
     noteRepo().catch((e) => log(`repo: ${e?.stack || e}`));
     noteProvider().catch((e) => log(`provider: ${e?.stack || e}`));
@@ -423,6 +495,11 @@ async function tickBody() {
     focusMissed = 0;
   }
   if (edit && edits === editEpoch && !rows.some((r) => r.group === edit.group)) edit = null;
+  if (focus !== scrollFocus) {
+    scrollFocus = focus;
+    scrollKey = null;
+  }
+  if (listed !== null) followActive();
   const mine = rows.find((r) => r.id === ownWindow);
   if (listed !== null && mine) {
     noteGroup(session, mine.group);
@@ -486,8 +563,11 @@ async function newWindow() {
 
 async function click(x, y) {
   const { width, height } = size();
-  const result = (zoomed ? hitTable : hit)({ x, y, rows, width, height, confirm, focus });
+  const result = (zoomed ? hitTable : hit)({ x, y, rows, width, height, confirm, focus, light, start: scrollStart() });
   switch (result.kind) {
+    case 'scroll':
+      scrollView(result.delta);
+      return;
     case 'rename':
       startEdit(result.group);
       return;
@@ -498,6 +578,10 @@ async function click(x, y) {
       await tmux(on || !name ? ['set-option', '-gu', '@band_focus'] : ['set-option', '-g', '@band_focus', name]);
       break;
     }
+    case 'theme':
+      confirm = null;
+      await toggleTheme();
+      break;
     case 'expand':
       confirm = null;
       await setZoom(true);
@@ -555,10 +639,10 @@ function press(x, y) {
     return Promise.resolve();
   }
   const { width, height } = size();
-  const result = (zoomed ? hitTable : hit)({ x, y, rows, width, height, confirm, focus });
+  const result = (zoomed ? hitTable : hit)({ x, y, rows, width, height, confirm, focus, light, start: scrollStart() });
   if (result.kind !== 'select' && result.kind !== 'rename') return click(x, y);
   const id = result.kind === 'rename' ? headKey(result.group) : result.id;
-  drag = dragBegin({ id, y, rows, height, zoomed, now: Date.now(), focus });
+  drag = dragBegin({ id, y, rows, height, zoomed, now: Date.now(), focus, start: scrollStart() });
   return Promise.resolve();
 }
 
@@ -651,6 +735,9 @@ function onInput(chunk) {
     const fail = (e) => log(`mouse: ${e?.stack || e}`);
     if (m[4] === 'M' && m[1] === '0') press(Number(m[2]), Number(m[3])).catch(fail);
     else if (m[4] === 'M' && m[1] === '32') dragTo(Number(m[3]));
+    // The wheel, with any modifier bits (4, 8, 16) masked off.
+    else if (m[4] === 'M' && (Number(m[1]) & ~28) === 64) scrollView(-1);
+    else if (m[4] === 'M' && (Number(m[1]) & ~28) === 65) scrollView(1);
     else if (m[4] === 'm' && m[1] === '0') release().catch(fail);
   }
   if (!any) keypress().catch((e) => log(`key: ${e?.stack || e}`));
@@ -671,7 +758,10 @@ process.stdin.on('end', quit);
 process.stdin.on('error', quit);
 process.stdin.resume();
 process.stdout.on('resize', draw);
-// widthStep() reads a resize by another conf's hooks as a border drag.
-tmux(['source-file', path.join(B, 'tmux.conf')]);
-setInterval(tick, 1000);
-tick();
+// widthStep() reads a resize by another conf's hooks as a border drag. The
+// first tick waits for the conf, which sets the dark border colour, so the
+// theme it applies lands after it.
+tmux(['source-file', path.join(B, 'tmux.conf')]).then(() => {
+  setInterval(tick, 1000);
+  tick();
+});

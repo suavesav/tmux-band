@@ -5,7 +5,7 @@ import {
   parseWindows, render, renderTable, layout, newLine, tableLayout, moveId, moveArgs, dragBegin, dragMove, dragEnd, dragView, dragExpired, DRAG_STALE_MS, widthStep, parseWidth, WIDTH_DEFAULT, WIDTH_MIN, WIDTH_MAX, hit, hitTable,
   needsConfirm, age, repoLabel, fit, textWidth, optionValue, nameOf, entryName, parsePrs, prValue, prBadge, prCell,
   listItems, groupName, newGroupName, GROUP_MAX, chain, releaseCmds, renameCmds, editInput, sectionMoves,
-  PROVIDER_MARKS, paneProvider, providerCmd,
+  PROVIDER_MARKS, paneProvider, providerCmd, themeFooter, themeCmds, parseTheme, scrollBy, startOf,
 } from '../sidebar-core.mjs';
 
 const vectors = JSON.parse(fs.readFileSync(new URL('./vectors.json', import.meta.url), 'utf8'));
@@ -13,12 +13,18 @@ const strip = (s) => s.replace(/\x1b\[[0-9;]*m/g, '');
 const lines = (opts) => render(opts).split('\n').map(strip);
 const tableLines = (opts) => renderTable(opts).split('\n').map(strip);
 const pick = (...indexes) => indexes.map((i) => vectors.rows[i]);
+// The drawn lines above the padding and the theme button.
+const content = (out) => {
+  const body = out.slice(0, -1);
+  while (body.length && body.at(-1).trim() === '') body.pop();
+  return body;
+};
 const ALL = pick(0, 1, 2, 3, 4, 5);
 
 for (const c of vectors.cases) {
   test(`vector: ${c.name}`, () => {
     const draw = c.view === 'table' ? renderTable : render;
-    const extra = { dragging: c.dragging ?? null, drop: c.drop ?? null, focus: c.focus ?? null, edit: c.edit ?? null };
+    const extra = { dragging: c.dragging ?? null, drop: c.drop ?? null, focus: c.focus ?? null, edit: c.edit ?? null, light: c.light ?? false, start: c.start ?? null };
     const out = draw({ rows: pick(...c.rows), width: c.width, height: c.height, confirm: c.confirm, now: vectors.now, ...extra });
     assert.deepEqual(out.split('\n'), c.raw);
     assert.deepEqual(strip(out).split('\n'), c.text);
@@ -26,7 +32,7 @@ for (const c of vectors.cases) {
 }
 
 test('render and renderTable default confirm and now', () => {
-  const out = render({ rows: pick(3), width: 30, height: 11 });
+  const out = render({ rows: pick(3), width: 30, height: 12 });
   assert.equal(strip(out).split('\n')[4], '   ✳ done work    #318 merged ');
   assert.equal(strip(renderTable({ rows: pick(3), width: 60, height: 4 })).split('\n')[3].trimEnd(), ' ✓ ✳ done             summarize PR feedback               ✕');
 });
@@ -125,27 +131,28 @@ test('needsConfirm', () => {
   for (const s of ['', 'working', 'input', 'other']) assert.equal(needsConfirm(s), true);
 });
 
-test('layout keeps five lines for the new-session line and the box, and scrolls to the active row', () => {
-  assert.deepEqual(layout({ rows: ALL, height: 27 }).map((l) => [l.row.id, l.top]), [['@1', 3], ['@2', 7], ['@3', 11], ['@4', 15], ['@5', 19]]);
-  assert.deepEqual(layout({ rows: ALL, height: 29 }).map((l) => l.row.id), ['@1', '@2', '@3', '@4', '@5']);
-  assert.deepEqual(layout({ rows: ALL, height: 31 }).map((l) => l.row.id), ['@1', '@2', '@3', '@4', '@5', '@6']);
-  assert.deepEqual(layout({ rows: pick(0, 2, 3, 4, 6), height: 15 }).map((l) => [l.row.id, l.top]), [['@5', 3], ['@7', 7]]);
-  assert.deepEqual(layout({ rows: pick(0, 6, 2, 3, 4), height: 15 }).map((l) => l.row.id), ['@1', '@7']);
+test('layout keeps six lines for the new-session line, the box and the theme button, and scrolls to the active row', () => {
+  assert.deepEqual(layout({ rows: ALL, height: 28 }).map((l) => [l.row.id, l.top]), [['@1', 3], ['@2', 7], ['@3', 11], ['@4', 15], ['@5', 19]]);
+  assert.deepEqual(layout({ rows: ALL, height: 30 }).map((l) => l.row.id), ['@1', '@2', '@3', '@4', '@5']);
+  assert.deepEqual(layout({ rows: ALL, height: 32 }).map((l) => l.row.id), ['@1', '@2', '@3', '@4', '@5', '@6']);
+  assert.deepEqual(layout({ rows: ALL, height: 31 }).map((l) => l.row.id), ['@1', '@2', '@3', '@4', '@5'], 'the theme button keeps its line');
+  assert.deepEqual(layout({ rows: pick(0, 2, 3, 4, 6), height: 16 }).map((l) => [l.row.id, l.top]), [['@5', 3], ['@7', 7]]);
+  assert.deepEqual(layout({ rows: pick(0, 6, 2, 3, 4), height: 16 }).map((l) => l.row.id), ['@1', '@7']);
+  assert.deepEqual(layout({ rows: pick(0, 2, 3), height: 17 }).map((l) => l.row.id), ['@1', '@3']);
   assert.deepEqual(layout({ rows: pick(0, 2, 3), height: 16 }).map((l) => l.row.id), ['@1', '@3']);
-  assert.deepEqual(layout({ rows: pick(0, 2, 3), height: 15 }).map((l) => l.row.id), ['@1', '@3']);
-  assert.deepEqual(layout({ rows: ALL, height: 10 }), []);
+  assert.deepEqual(layout({ rows: ALL, height: 11 }), []);
   assert.deepEqual(layout({ rows: ALL, height: 0 }), []);
   assert.deepEqual(layout({ rows: [], height: 24 }), []);
 });
 
 test('newLine is the line the new-session text is drawn on', () => {
-  assert.equal(newLine({ rows: [], height: 9 }), 4);
-  assert.equal(newLine({ rows: ALL, height: 27 }), 24);
-  assert.equal(newLine({ rows: ALL, height: 15 }), 12);
-  assert.equal(newLine({ rows: pick(0, 2, 3), height: 16 }), 12);
+  assert.equal(newLine({ rows: [], height: 10 }), 4);
+  assert.equal(newLine({ rows: ALL, height: 28 }), 24);
+  assert.equal(newLine({ rows: ALL, height: 16 }), 12);
+  assert.equal(newLine({ rows: pick(0, 2, 3), height: 17 }), 12);
   assert.equal(newLine({ rows: pick(0), height: 40 }), 8);
   for (const c of vectors.cases.filter((v) => v.view === 'normal')) {
-    const at = newLine({ rows: pick(...c.rows), height: c.height });
+    const at = newLine({ rows: pick(...c.rows), height: c.height, start: c.start ?? null, focus: c.focus ?? null });
     if (at <= c.text.length) assert.equal(c.text[at - 1].trimEnd(), fit(' + new session', c.width).trimEnd(), c.name);
   }
 });
@@ -225,13 +232,13 @@ test('a drag survives rows changing under it, and ends as nothing when its row i
 
 test('the view holds still during a drag and scrolls one row past either end', () => {
   const many = Array.from({ length: 10 }, (_, i) => mk({ id: `@${i}`, active: i === 6, name: `w${i}` }));
-  const opts = { rows: many, height: 27, zoomed: false };
-  assert.deepEqual(layout({ rows: many, height: 27 }).map((s) => s.row.id), ['@2', '@3', '@4', '@5', '@6']);
+  const opts = { rows: many, height: 28, zoomed: false };
+  assert.deepEqual(layout({ rows: many, height: 28 }).map((s) => s.row.id), ['@2', '@3', '@4', '@5', '@6']);
   let drag = dragBegin({ id: '@6', y: 20, now: 0, ...opts });
   assert.equal(drag.start, 2);
   drag = dragMove(drag, { y: 8, now: 300, ...opts });
   const view = dragView(many, drag, 300);
-  assert.deepEqual(layout({ rows: view.rows, height: 27, start: view.start, order: view.order }).map((s) => s.row.id), ['@2', '@6', '@3', '@4', '@5'],
+  assert.deepEqual(layout({ rows: view.rows, height: 28, start: view.start, order: view.order }).map((s) => s.row.id), ['@2', '@6', '@3', '@4', '@5'],
     'the active row moved up and the view did not follow it');
   drag = dragMove(drag, { y: 1, now: 400, ...opts });
   assert.equal(drag.start, 1);
@@ -293,7 +300,7 @@ test('tableLayout', () => {
 });
 
 test('hit: normal view', () => {
-  const at = (x, y, extra = {}) => hit({ x, y, rows: ALL, width: 30, height: 27, confirm: null, ...extra });
+  const at = (x, y, extra = {}) => hit({ x, y, rows: ALL, width: 30, height: 28, confirm: null, ...extra });
   assert.deepEqual(at(28, 1), { kind: 'expand', id: null });
   assert.deepEqual(at(30, 1), { kind: 'expand', id: null });
   assert.deepEqual(at(27, 1), { kind: 'none', id: null });
@@ -308,21 +315,22 @@ test('hit: normal view', () => {
   assert.deepEqual(at(29, 7), { kind: 'select', id: '@2' });
   assert.deepEqual(at(29, 8), { kind: 'close', id: '@2' });
   assert.deepEqual(at(1, 22), { kind: 'select', id: '@5' });
-  assert.deepEqual(at(1, 23), { kind: 'none', id: null });
+  assert.deepEqual(at(1, 23), { kind: 'scroll', id: null, delta: 1 }, '↓ 1 more');
+  assert.deepEqual(at(10, 23), { kind: 'none', id: null });
 });
 
 test('hit: the new-session line', () => {
-  const at = (x, y, rows = ALL, height = 27) => hit({ x, y, rows, width: 30, height, confirm: null });
+  const at = (x, y, rows = ALL, height = 28) => hit({ x, y, rows, width: 30, height, confirm: null });
   assert.deepEqual(at(1, 24), { kind: 'new', id: null });
   assert.deepEqual(at(14, 24), { kind: 'new', id: null });
   assert.deepEqual(at(15, 24), { kind: 'none', id: null });
   for (const y of [25, 26, 27]) assert.deepEqual(at(3, y), { kind: 'none', id: null }, 'a press on the box does nothing');
-  assert.deepEqual(at(3, 4, [], 9), { kind: 'new', id: null });
-  assert.deepEqual(at(3, 3, [], 9), { kind: 'none', id: null });
-  assert.deepEqual(at(3, 12, ALL, 15), { kind: 'new', id: null });
-  assert.deepEqual(at(3, 11, ALL, 15), { kind: 'none', id: null });
-  assert.deepEqual(at(3, 12, pick(0, 2, 3), 16), { kind: 'new', id: null });
-  assert.deepEqual(at(3, 13, pick(0, 2, 3), 16), { kind: 'none', id: null });
+  assert.deepEqual(at(3, 4, [], 10), { kind: 'new', id: null });
+  assert.deepEqual(at(3, 3, [], 10), { kind: 'none', id: null });
+  assert.deepEqual(at(3, 12, ALL, 16), { kind: 'new', id: null });
+  assert.deepEqual(at(15, 11, ALL, 16), { kind: 'none', id: null });
+  assert.deepEqual(at(3, 12, pick(0, 2, 3), 17), { kind: 'new', id: null });
+  assert.deepEqual(at(3, 13, pick(0, 2, 3), 17), { kind: 'none', id: null });
   assert.deepEqual(at(3, 8, pick(0), 40), { kind: 'new', id: null });
   assert.deepEqual(at(3, 12, pick(0), 40), { kind: 'none', id: null });
 });
@@ -345,8 +353,8 @@ test('hit: confirming a close', () => {
 
 test('hit: scrolled list and narrow widths', () => {
   const rows = pick(0, 2, 3, 4, 6);
-  assert.deepEqual(hit({ x: 2, y: 4, rows, width: 30, height: 15, confirm: null }), { kind: 'select', id: '@5' });
-  assert.deepEqual(hit({ x: 29, y: 8, rows, width: 30, height: 15, confirm: null }), { kind: 'close', id: '@7' });
+  assert.deepEqual(hit({ x: 2, y: 4, rows, width: 30, height: 16, confirm: null }), { kind: 'select', id: '@5' });
+  assert.deepEqual(hit({ x: 29, y: 8, rows, width: 30, height: 16, confirm: null }), { kind: 'close', id: '@7' });
   assert.deepEqual(hit({ x: 4, y: 1, rows: pick(0), width: 6, height: 13, confirm: null }), { kind: 'expand', id: null });
   assert.deepEqual(hit({ x: 3, y: 1, rows: pick(0), width: 6, height: 13, confirm: null }), { kind: 'none', id: null });
 });
@@ -509,19 +517,19 @@ test('listItems with a drag order: a row belongs to the head above it, and heads
 
 test('a group head is a spacer and a title line with the name, a rule and the focus eye', () => {
   const out = lines({ rows: GROUPED, width: 30, height: 40 });
-  assert.equal(out.length, 2 + 4 * 5 + 2 * 2 + 5);
+  assert.equal(content(out).length, 2 + 4 * 5 + 2 * 2 + 5);
   for (const l of out) assert.equal(textWidth(l), 30, JSON.stringify(l));
   assert.equal(out[10].trim(), '');
   assert.equal(out[11], ` web ${'─'.repeat(22)} ◎ `);
   assert.equal(out[21], ` api ${'─'.repeat(22)} ◎ `);
   assert.match(out[13], / b /);
-  assert.equal(out.at(-4).trimEnd(), ' + new session');
+  assert.equal(content(out).at(-4).trimEnd(), ' + new session');
   const raw = render({ rows: GROUPED, width: 30, height: 40 }).split('\n')[11];
   assert.ok(raw.includes('\x1b[1mweb\x1b[22m'), 'the name is bold');
   assert.ok(raw.startsWith(` \x1b[38;5;176m\x1b[1mweb\x1b[22m ${'─'.repeat(22)}\x1b[39m`), 'the name and rule take the head colour');
   assert.ok(raw.endsWith('\x1b[38;5;244m ◎ \x1b[39m'), JSON.stringify(raw));
   const focused = render({ rows: GROUPED, width: 30, height: 40, focus: 'web' }).split('\n');
-  assert.equal(focused.length, 2 + 2 + 4 * 2 + 5);
+  assert.equal(content(focused.map(strip)).length, 2 + 2 + 4 * 2 + 5);
   assert.ok(focused[3].endsWith('\x1b[38;5;75m ◉ \x1b[39m'), JSON.stringify(focused[3]));
   const long = 'x'.repeat(GROUP_MAX);
   for (const width of [WIDTH_MIN, 25, 30, WIDTH_MAX]) {
@@ -587,14 +595,14 @@ test('with a focus on, the counts name the rows outside the group that need inpu
 
 test('the viewport fits items by their lines and keeps the active row whole', () => {
   const at = (active) => GROUPED.map((r) => ({ ...r, active: r.id === active }));
-  assert.deepEqual(keys(layout({ rows: at('@3'), height: 19 })), ['@1', '@3', 'g:web']);
-  assert.deepEqual(keys(layout({ rows: at('@5'), height: 19 })), ['g:web', '@2', '@5', 'g:api']);
-  assert.deepEqual(layout({ rows: at('@5'), height: 19 }).map((s) => s.top), [3, 5, 9, 13]);
-  assert.deepEqual(keys(layout({ rows: GROUPED, height: 19, start: 10 })), ['@5', 'g:api', '@4'], 'a start past the end is clamped to fill the view');
-  assert.deepEqual(keys(layout({ rows: GROUPED, height: 19, start: 1 })), ['@3', 'g:web', '@2']);
-  assert.equal(newLine({ rows: at('@5'), height: 19 }), 16);
-  const out = lines({ rows: at('@5'), height: 19, width: 30 });
-  assert.equal(out.length, 19);
+  assert.deepEqual(keys(layout({ rows: at('@3'), height: 20 })), ['@1', '@3', 'g:web']);
+  assert.deepEqual(keys(layout({ rows: at('@5'), height: 20 })), ['g:web', '@2', '@5', 'g:api']);
+  assert.deepEqual(layout({ rows: at('@5'), height: 20 }).map((s) => s.top), [3, 5, 9, 13]);
+  assert.deepEqual(keys(layout({ rows: GROUPED, height: 20, start: 10 })), ['@5', 'g:api', '@4'], 'a start past the end is clamped to fill the view');
+  assert.deepEqual(keys(layout({ rows: GROUPED, height: 20, start: 1 })), ['@3', 'g:web', '@2']);
+  assert.equal(newLine({ rows: at('@5'), height: 20 }), 16);
+  const out = lines({ rows: at('@5'), height: 20, width: 30 });
+  assert.equal(out.length, 20);
   assert.equal(out[3].trimStart().slice(0, 3), 'web');
   assert.deepEqual(tableLayout({ rows: at('@4'), height: 6 }).map((s) => [s.key, s.y]), [['@5', 4], ['g:api', 5], ['@4', 6]]);
 });
@@ -655,8 +663,9 @@ test('the new group box: three lines under the new-session line, then a new grou
   assert.equal(strip(raw[box]), ` ┌${'┄'.repeat(26)}┐ `);
   assert.equal(strip(raw[box + 1]), ` ┆${' '.repeat(8)}new group${' '.repeat(9)}┆ `);
   assert.equal(strip(raw[box + 2]), ` └${'┄'.repeat(26)}┘ `);
-  assert.equal(raw.length, box + 3);
-  for (const l of raw.slice(box)) assert.ok(l.startsWith('\x1b[48;5;239m\x1b[38;5;75m'), JSON.stringify(l));
+  assert.equal(raw.length, 40);
+  assert.equal(content(raw.map(strip)).length, box + 3);
+  for (const l of raw.slice(box, box + 3)) assert.ok(l.startsWith('\x1b[48;5;239m\x1b[38;5;75m'), JSON.stringify(l));
   assert.deepEqual(dragEnd(drag, GROUPED), moved('@1', ['move-window', '-d', '-a', '-s', '@1', '-t', '@5'], 'group 1', true));
   assert.equal(groupDrag('@5', 18, [[box + 3, 300]]).drop, 'new', 'below the line counts');
   assert.deepEqual(dragEnd(groupDrag('@5', 18, [[box + 1, 300]]), GROUPED), moved('@5', null, 'group 1', true), 'already last');
@@ -773,7 +782,7 @@ test('no group and no focus render exactly as before', () => {
     assert.equal(render({ rows: ALL, width, height: 40, now, ...extras }), render({ rows: ALL, width, height: 40, now }));
   }
   assert.equal(renderTable({ rows: ALL, width: 120, height: 40, now, ...extras }), renderTable({ rows: ALL, width: 120, height: 40, now }));
-  assert.equal(lines({ rows: ALL, width: 30, height: 40, now }).length, 2 + 4 * ALL.length + 5);
+  assert.equal(content(lines({ rows: ALL, width: 30, height: 40, now })).length, 2 + 4 * ALL.length + 5);
   assert.ok(!listItems({ rows: ALL }).some((i) => i.kind === 'head'));
 });
 
@@ -909,4 +918,177 @@ test('entryName reads a title or a typed prompt from a transcript line', () => {
   assert.equal(entryName(user('agent prompt', { isSidechain: true })), null);
   assert.equal(entryName({ type: 'assistant', message: { content: [{ type: 'text', text: 'hi' }] } }), null);
   assert.equal(entryName(null), null);
+});
+
+test('the theme button is the last line at every height, offering the other theme in its own colours', () => {
+  for (const height of [1, 2, 5, 11, 40]) {
+    const dark = render({ rows: ALL, width: 30, height, now: vectors.now }).split('\n');
+    const light = render({ rows: ALL, width: 30, height, now: vectors.now, light: true }).split('\n');
+    assert.equal(dark.length, height);
+    assert.equal(light.length, height);
+    assert.equal(strip(dark.at(-1)), '  ☀ light '.padEnd(30));
+    assert.equal(strip(light.at(-1)), '  ☾ dark '.padEnd(30));
+    assert.ok(dark.at(-1).includes('\x1b[48;5;254m\x1b[38;5;235m'), JSON.stringify(dark.at(-1)));
+    assert.ok(light.at(-1).includes('\x1b[48;5;236m\x1b[38;5;252m'), JSON.stringify(light.at(-1)));
+    assert.equal(textWidth(strip(dark.at(-1))), 30);
+    assert.equal(textWidth(strip(light.at(-1))), 30);
+  }
+  assert.equal(render({ rows: ALL, width: 30, height: 0 }), '');
+  assert.equal(textWidth(strip(themeFooter(5, false))), 5);
+});
+
+test('hit returns theme on the button and none beside it, and rows never reach the button', () => {
+  const opts = { rows: ALL, width: 30, height: 40 };
+  for (const light of [false, true]) {
+    const end = light ? ' ☾ dark '.length + 1 : ' ☀ light '.length + 1;
+    assert.deepEqual(hit({ ...opts, light, x: 2, y: 40 }), { kind: 'theme', id: null });
+    assert.deepEqual(hit({ ...opts, light, x: end, y: 40 }), { kind: 'theme', id: null });
+    assert.deepEqual(hit({ ...opts, light, x: 1, y: 40 }), { kind: 'none', id: null });
+    assert.deepEqual(hit({ ...opts, light, x: end + 1, y: 40 }), { kind: 'none', id: null });
+  }
+  const many = Array.from({ length: 30 }, (_, i) => mk({ id: `@${i}`, active: i === 3, name: `w${i}` }));
+  for (const height of [6, 9, 14, 21]) {
+    const out = lines({ rows: many, width: 30, height });
+    assert.equal(out.length, height);
+    for (const l of out) assert.equal(textWidth(l), 30, JSON.stringify(l));
+    assert.ok(out.at(-1).includes('☀ light'), `height ${height}`);
+    assert.ok(!out.slice(0, -1).some((l) => l.includes('☀ light')), `height ${height}`);
+    const last = Math.max(0, ...layout({ rows: many, height }).map((s) => s.top + 3));
+    assert.ok(last < height, `height ${height}: rows reach line ${last}`);
+  }
+});
+
+test('at height 1 the whole line is the theme button, never the expand mark', () => {
+  const opts = { rows: ALL, width: 30, height: 1 };
+  assert.deepEqual(hit({ ...opts, x: 29, y: 1 }), { kind: 'none', id: null });
+  assert.deepEqual(hit({ ...opts, x: 3, y: 1 }), { kind: 'theme', id: null });
+  assert.deepEqual(hit({ ...opts, height: 2, x: 29, y: 1 }), { kind: 'expand', id: null });
+});
+
+test('themeCmds sets @band_theme, the window style and both border styles; dark unsets the window style', () => {
+  assert.deepEqual(themeCmds(true), [
+    ['set-option', '-g', '@band_theme', 'light'],
+    ['set-option', '-g', 'window-style', 'fg=colour235,bg=colour255'],
+    ['set-option', '-g', 'pane-border-style', 'fg=colour250'],
+    ['set-option', '-g', 'pane-active-border-style', 'fg=colour250'],
+  ]);
+  assert.deepEqual(themeCmds(false), [
+    ['set-option', '-g', '@band_theme', 'dark'],
+    ['set-option', '-gu', 'window-style'],
+    ['set-option', '-g', 'pane-border-style', 'fg=colour238'],
+    ['set-option', '-g', 'pane-active-border-style', 'fg=colour238'],
+  ]);
+});
+
+test('the dark border matches the one tmux.conf sets', () => {
+  const conf = fs.readFileSync(new URL('../tmux.conf', import.meta.url), 'utf8');
+  for (const [, , option, value] of themeCmds(false).filter((c) => c[2].includes('border'))) {
+    assert.ok(conf.includes(`set -g ${option} ${value}\n`), option);
+  }
+});
+
+test('parseTheme accepts light and dark around whitespace and refuses anything else', () => {
+  assert.equal(parseTheme('light'), 'light');
+  assert.equal(parseTheme(' dark\n'), 'dark');
+  assert.equal(parseTheme(''), null);
+  assert.equal(parseTheme(null), null);
+  assert.equal(parseTheme('x'), null);
+});
+
+test('light swaps the active, held and codex tones, in the list and the table', () => {
+  const rows = [mk({ id: '@1', active: true, name: 'a' })];
+  assert.ok(render({ rows, width: 30, height: 20 }).includes('\x1b[48;5;237m'));
+  assert.ok(!render({ rows, width: 30, height: 20 }).includes('\x1b[48;5;254m '));
+  assert.ok(render({ rows, width: 30, height: 20, light: true }).includes('\x1b[48;5;254m '));
+  assert.ok(!render({ rows, width: 30, height: 20, light: true }).includes('\x1b[48;5;237m'));
+  assert.ok(renderTable({ rows, width: 120, height: 20 }).includes('\x1b[48;5;237m'));
+  assert.ok(renderTable({ rows, width: 120, height: 20, light: true }).includes('\x1b[48;5;254m'));
+  assert.ok(render({ rows, width: 30, height: 20, dragging: '@1', light: true }).includes('\x1b[48;5;252m'));
+  assert.ok(render({ rows, width: 30, height: 20, drop: 'new', light: true }).includes('\x1b[48;5;252m\x1b[38;5;75m'));
+  const codex = [mk({ id: '@1', provider: 'codex', name: 'c' })];
+  assert.ok(render({ rows: codex, width: 30, height: 20 }).includes('\x1b[38;5;252m   ⬡ '));
+  assert.ok(render({ rows: codex, width: 30, height: 20, light: true }).includes('\x1b[38;5;240m   ⬡ '));
+  assert.ok(renderTable({ rows: codex, width: 120, height: 20, light: true }).includes('\x1b[38;5;240m⬡ '));
+});
+
+test('scrollBy moves the view one item at a time and clamps at both ends', () => {
+  const many = Array.from({ length: 8 }, (_, i) => mk({ id: `@${i}`, active: i === 0, name: `w${i}` }));
+  const opts = { rows: many, height: 24 };
+  assert.deepEqual(layout(opts).map((s) => s.row.id), ['@0', '@1', '@2', '@3']);
+  assert.equal(scrollBy({ ...opts, delta: 1 }), '@1');
+  assert.equal(scrollBy({ ...opts, start: 1, delta: 1 }), '@2');
+  assert.equal(scrollBy({ ...opts, start: 3, delta: 10 }), '@4', 'down stops when the last row is in view');
+  assert.equal(scrollBy({ ...opts, start: 2, delta: -10 }), '@0', 'up stops at the first item');
+  assert.equal(scrollBy({ ...opts, start: 0, delta: -1 }), '@0');
+  assert.equal(scrollBy({ rows: many.slice(0, 2), height: 24, delta: 1 }), '@0', 'nothing to scroll when every row fits');
+  assert.equal(scrollBy({ ...opts, zoomed: true, height: 6, delta: 2 }), '@2', 'the table view scrolls by its own lines');
+  assert.equal(scrollBy({ rows: [], height: 24, delta: 1 }), null);
+});
+
+test('sessions above and below the view are counted on the spacer lines, and those markers scroll', () => {
+  const many = Array.from({ length: 8 }, (_, i) => mk({ id: `@${i}`, name: `w${i}` }));
+  const opts = { rows: many, width: 30, height: 24 };
+  let out = lines({ ...opts, start: 0 });
+  assert.equal(out[2].trim(), '', 'nothing above, the spacer stays blank');
+  assert.equal(out[newLine(opts) - 2].trimEnd(), ' ↓ 4 more');
+  assert.deepEqual(hit({ ...opts, start: 0, x: 3, y: newLine(opts) - 1 }), { kind: 'scroll', id: null, delta: 1 });
+  assert.deepEqual(hit({ ...opts, start: 0, x: 3, y: 3 }), { kind: 'select', id: '@0' });
+  out = lines({ ...opts, start: 2 });
+  assert.equal(out[2].trimEnd(), ' ↑ 2 more');
+  assert.equal(out[3].trimStart().slice(0, 4), '· w2');
+  assert.equal(out[newLine({ ...opts, start: 2 }) - 2].trimEnd(), ' ↓ 2 more');
+  assert.deepEqual(hit({ ...opts, start: 2, x: 3, y: 3 }), { kind: 'scroll', id: null, delta: -1 });
+  assert.deepEqual(hit({ ...opts, start: 2, x: 20, y: 3 }), { kind: 'select', id: '@2' }, 'past the marker the line selects its row');
+  assert.deepEqual(hit({ ...opts, start: 2, x: 3, y: 4 }), { kind: 'select', id: '@2' });
+  out = lines({ ...opts, start: 4 });
+  assert.equal(out[2].trimEnd(), ' ↑ 4 more');
+  assert.equal(out[newLine({ ...opts, start: 4 }) - 2].trim(), '', 'nothing below, the spacer stays blank');
+});
+
+test('the markers count sessions, not group heads', () => {
+  const grouped = [
+    mk({ id: '@1', group: 'web', name: 'a' }), mk({ id: '@2', group: 'web', name: 'b' }),
+    mk({ id: '@3', group: 'api', name: 'c' }), mk({ id: '@4', group: 'api', name: 'd' }),
+    mk({ id: '@5', group: 'api', name: 'e' }),
+  ];
+  const out = lines({ rows: grouped, width: 30, height: 20, start: 3 });
+  const shown = layout({ rows: grouped, height: 20, start: 3 }).filter((s) => s.kind === 'row').length;
+  const above = Number(/↑ (\d+) more/.exec(out[2])?.[1] ?? 0);
+  const below = Number(/↓ (\d+) more/.exec(out.join('\n'))?.[1] ?? 0);
+  assert.equal(above + shown + below, grouped.length);
+  assert.ok(above > 0);
+});
+
+test('a drag begins from the scrolled view, not the active row', () => {
+  const many = Array.from({ length: 10 }, (_, i) => mk({ id: `@${i}`, active: i === 9, name: `w${i}` }));
+  const drag = dragBegin({ id: '@1', y: 4, rows: many, height: 28, now: 0, start: 1 });
+  assert.equal(drag.start, 1);
+  assert.equal(dragBegin({ id: '@9', y: 4, rows: many, height: 28, now: 0 }).start, 5);
+});
+
+test('hitTable hits the scrolled rows', () => {
+  const many = Array.from({ length: 8 }, (_, i) => mk({ id: `@${i}`, name: `w${i}` }));
+  assert.deepEqual(hitTable({ x: 5, y: 4, rows: many, width: 120, height: 6 }), { kind: 'select', id: '@0' });
+  assert.deepEqual(hitTable({ x: 5, y: 4, rows: many, width: 120, height: 6, start: 3 }), { kind: 'select', id: '@3' });
+});
+
+test('the scroll is held as the first item shown, so windows opened or closed above it do not move the view', () => {
+  const many = Array.from({ length: 8 }, (_, i) => mk({ id: `@${i}`, name: `w${i}` }));
+  const key = scrollBy({ rows: many, height: 24, start: 0, delta: 3 });
+  assert.equal(key, '@3');
+  assert.equal(startOf({ rows: many, key }), 3);
+  assert.equal(startOf({ rows: many.slice(1), key }), 2, 'a closed window above shifts the index, not the view');
+  assert.equal(startOf({ rows: many.filter((r) => r.id !== '@3'), key }), null, 'the first item gone means follow the active row');
+  assert.equal(startOf({ rows: many, key: null }), null);
+  assert.deepEqual(layout({ rows: many.slice(1), height: 24, start: startOf({ rows: many.slice(1), key }) })[0].row.id, '@3');
+});
+
+test('a group head being renamed is drawn even when the scroll would leave it out', () => {
+  const rows = [
+    ...Array.from({ length: 8 }, (_, i) => mk({ id: `@${i}`, name: `w${i}` })),
+    mk({ id: '@9', group: 'group 1', name: 'moved' }),
+  ];
+  const out = lines({ rows, width: 30, height: 24, start: 0, edit: { group: 'group 1', text: 'group 1' } });
+  assert.ok(out.some((l) => l.includes('group 1')), out.join('\n'));
+  assert.ok(!lines({ rows, width: 30, height: 24, start: 0 }).some((l) => l.includes('group 1')), 'without the edit the scroll holds');
 });

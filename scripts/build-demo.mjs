@@ -9,11 +9,13 @@ import { fileURLToPath } from 'node:url';
 import { render, renderTable } from '../sidebar-core.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const W = 30, PANE = 54, COLS = W + 1 + PANE, ROWS = 23;
+const W = 30, PANE = 54, COLS = W + 1 + PANE, ROWS = 24;
 const CW = 7.8, LH = 17, PAD = 12, BAR = 28, CAP = 34;
 const NOW = 1763300000;
 const WIDE = 44;
-const COLOR = { 214: '#ffaf00', 71: '#5faf5f', 75: '#5fafff', 244: '#808080', 203: '#ff5f5f', 141: '#af87ff', 209: '#ff875f', 252: '#d0d0d0', 110: '#87afd7' };
+const COLOR = { 214: '#ffaf00', 71: '#5faf5f', 75: '#5fafff', 244: '#808080', 203: '#ff5f5f', 141: '#af87ff', 209: '#ff875f', 252: '#d0d0d0', 110: '#87afd7', 235: '#262626' };
+// Backgrounds other than the active one: the theme button's.
+const BACK = { 254: '#e4e4e4' };
 const FG = '#d0d0d0', BG = '#1c1c1c', ACTIVE = '#3a3a3a', DIM = '#808080', HI = '#ffffff';
 
 // One line of SGR text to [{ text, fg, bg, bold }].
@@ -34,7 +36,7 @@ function runs(line) {
       else if (c === 22) bold = false;
       else if (c === 39) fg = null;
       else if (c === 38) { fg = COLOR[codes[i + 2]] || FG; i += 2; }
-      else if (c === 48) { bg = ACTIVE; i += 2; }
+      else if (c === 48) { bg = BACK[codes[i + 2]] || ACTIVE; i += 2; }
     }
   }
   return out;
