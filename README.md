@@ -45,6 +45,8 @@ Then use the mouse:
 | `✕` | close it (asks first unless it is done) |
 | `⤢` | expand the list into a table with every detail |
 | `+ new session` | a plain shell in the same folder, for any CLI you like; it is named after the Claude session you start there |
+| `☀ light` / `☾ dark` on the last line | switch every pane between a dark and a light theme; it sticks across restarts |
+| the wheel, or `↑ N more` / `↓ N more` | scroll the list when it holds more sessions than fit |
 
 Close the terminal window whenever you want. The sessions keep running; `band` brings them back.
 

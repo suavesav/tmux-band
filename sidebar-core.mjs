@@ -2,8 +2,11 @@
 
 const ESC = '\x1b';
 const RESET = `${ESC}[0m`;
-const ACTIVE_BG = `${ESC}[48;5;237m`;
-const DRAG_BG = `${ESC}[48;5;239m`;
+// The active and held backgrounds, per theme.
+const TONES = { dark: { active: 237, drag: 239 }, light: { active: 254, drag: 252 } };
+const bgOf = (n) => `${ESC}[48;5;${n}m`;
+const activeBg = (light) => bgOf((light ? TONES.light : TONES.dark).active);
+const dragBg = (light) => bgOf((light ? TONES.light : TONES.dark).drag);
 const DRAG_LOOK = { mark: '↕', color: 75 };
 const DIM = 244;
 
@@ -27,6 +30,17 @@ const HEAD_COLOR = 176;
 const BOX_LINES = 3;
 const BOX_TEXT = 'new group';
 const TABLE_BOX_TEXT = ' ┆ new group ┆';
+// The theme button on the sidebar's last line offers the other theme, drawn
+// in that theme's colours.
+const FOOTER_LINES = 1;
+const THEME_BUTTON = {
+  dark: { label: ' ☀ light ', bg: 254, fg: 235 },
+  light: { label: ' ☾ dark ', bg: 236, fg: 252 },
+};
+const THEME_STYLES = {
+  light: { window: 'fg=colour235,bg=colour255', border: 'fg=colour250' },
+  dark: { window: null, border: 'fg=colour238' },
+};
 export const GROUP_MAX = 24;
 
 const LOOKS = {
@@ -39,14 +53,18 @@ const UNKNOWN_LOOK = { mark: '·', color: DIM, label: '' };
 const look = (state) => (Object.hasOwn(LOOKS, state) ? LOOKS[state] : UNKNOWN_LOOK);
 
 // The CLI running in a window, from `@band_provider`, marked at the start of
-// its state line.
+// its state line. `light` is the colour in the light theme, when it differs.
 export const PROVIDER_MARKS = {
   claude: { mark: '✳', color: 209 },
-  codex: { mark: '⬡', color: 252 },
+  codex: { mark: '⬡', color: 252, light: 240 },
   opencode: { mark: '▣', color: 110 },
 };
 const providerMark = (row) => (Object.hasOwn(PROVIDER_MARKS, row.provider ?? '') ? `${PROVIDER_MARKS[row.provider].mark} ` : '');
-const providerTone = (row, s) => (Object.hasOwn(PROVIDER_MARKS, row.provider ?? '') ? fg(PROVIDER_MARKS[row.provider].color, s) : s);
+function providerTone(row, s, light = false) {
+  if (!Object.hasOwn(PROVIDER_MARKS, row.provider ?? '')) return s;
+  const p = PROVIDER_MARKS[row.provider];
+  return fg((light && p.light) || p.color, s);
+}
 
 const CI = {
   p: { mark: '✓', color: 71, word: 'passing' },
@@ -361,15 +379,20 @@ function firstShown(items, lines, room, start, editing) {
 }
 
 // The items shown, each with `at`, the 1-based line it starts on, and `lines`.
+// The head being renamed is shown whatever the start.
 function place(items, { height, start, zoomed, editing = null }) {
   const lines = items.map((i) => (zoomed ? 1 : i.kind === 'head' ? HEAD_LINES : ROW_LINES));
   const top = zoomed ? TABLE_HEADER_LINES : HEADER_LINES;
-  const room = Math.max(0, height - top - (zoomed ? 0 : NEW_LINES + BOX_LINES));
+  const room = Math.max(0, height - top - (zoomed ? 0 : NEW_LINES + BOX_LINES + FOOTER_LINES));
   const out = [];
   let used = 0;
   for (let i = firstShown(items, lines, room, start, editing); i < items.length && used + lines[i] <= room; i++) {
     out.push({ ...items[i], at: top + 1 + used, lines: lines[i] });
     used += lines[i];
+  }
+  const isEdited = (i) => i.kind === 'head' && i.group === editing;
+  if (start !== null && start !== undefined && editing !== null && !out.some(isEdited) && items.some(isEdited)) {
+    return place(items, { height, start: null, zoomed, editing });
   }
   return out;
 }
@@ -389,20 +412,78 @@ export function newLine({ rows, height, start = null, focus = null, order = null
   return newLineOf(place(listItems({ rows, focus, order }), { height, start, zoomed: false }));
 }
 
-const dropTone = (text, drop) => (drop === 'new' ? `${DRAG_BG}${fg(FOCUS_COLOR, text)}${RESET}` : fg(DIM, text));
+// Sessions (not heads) listed above and below the items shown.
+function hiddenRows(items, shown) {
+  if (!shown.length) return { above: 0, below: 0 };
+  const first = items.findIndex((i) => i.key === shown[0].key);
+  const last = items.findIndex((i) => i.key === shown.at(-1).key);
+  const count = (list) => list.filter((i) => i.kind === 'row').length;
+  return { above: count(items.slice(0, first)), below: count(items.slice(last + 1)) };
+}
 
-const heldHead = (line, held) => (held ? `${DRAG_BG}${line}${RESET}` : line);
+const moreText = (n, up) => ` ${up ? '↑' : '↓'} ${n} more`;
+
+// The key of the first item shown after scrolling `delta` items from
+// `start`, clamped at the first item and where the last item is in view;
+// null when nothing is shown.
+export function scrollBy({ rows, height, zoomed = false, focus = null, start = null, delta }) {
+  const items = listItems({ rows, focus });
+  const shown = place(items, { height, start, zoomed });
+  if (!shown.length) return null;
+  const first = items.findIndex((i) => i.key === shown[0].key);
+  const moved = place(items, { height, start: Math.max(0, first + delta), zoomed });
+  return moved.length ? moved[0].key : null;
+}
+
+// The start for a scroll held as the key of its first item; null (follow
+// the active row) when there is no scroll or the item is gone.
+export function startOf({ rows, focus = null, key }) {
+  if (key === null || key === undefined) return null;
+  const at = listItems({ rows, focus }).findIndex((i) => i.key === key);
+  return at < 0 ? null : at;
+}
+
+const dropTone = (text, drop, light = false) => (drop === 'new' ? `${dragBg(light)}${fg(FOCUS_COLOR, text)}${RESET}` : fg(DIM, text));
+
+const heldHead = (line, held, light = false) => (held ? `${dragBg(light)}${line}${RESET}` : line);
+
+const themeButton = (light) => THEME_BUTTON[light ? 'light' : 'dark'];
+
+// The last line: one space, then the button, padded to the width.
+export function themeFooter(width, light = false) {
+  const b = themeButton(light);
+  if (width < b.label.length + 1) return fit('', width);
+  return ` ${bgOf(b.bg)}${ESC}[38;5;${b.fg}m${b.label}${RESET}${' '.repeat(width - b.label.length - 1)}`;
+}
+
+// The tmux commands that put every pane in the theme and record it in
+// `@band_theme`.
+export function themeCmds(light) {
+  const t = THEME_STYLES[light ? 'light' : 'dark'];
+  return [
+    ['set-option', '-g', '@band_theme', light ? 'light' : 'dark'],
+    t.window ? ['set-option', '-g', 'window-style', t.window] : ['set-option', '-gu', 'window-style'],
+    ['set-option', '-g', 'pane-border-style', t.border],
+    ['set-option', '-g', 'pane-active-border-style', t.border],
+  ];
+}
+
+// A theme from an option or a file; null when it is not one.
+export function parseTheme(value) {
+  const v = String(value ?? '').trim();
+  return v === 'light' || v === 'dark' ? v : null;
+}
 
 // The BOX_LINES lines of the new group box, one column in from each side.
-function newGroupBox(width, drop) {
+function newGroupBox(width, drop, light = false) {
   const inner = width - 4;
   if (inner < BOX_TEXT.length) return Array.from({ length: BOX_LINES }, () => fit('', width));
   const left = Math.floor((inner - BOX_TEXT.length) / 2);
   const label = ' '.repeat(left) + BOX_TEXT + ' '.repeat(inner - BOX_TEXT.length - left);
-  return [`┌${'┄'.repeat(inner)}┐`, `┆${label}┆`, `└${'┄'.repeat(inner)}┘`].map((l) => dropTone(` ${l} `, drop));
+  return [`┌${'┄'.repeat(inner)}┐`, `┆${label}┆`, `└${'┄'.repeat(inner)}┘`].map((l) => dropTone(` ${l} `, drop, light));
 }
 
-export function render({ rows, width, height, confirm = null, now = 0, dragging = null, start = null, order = null, drop = null, focus = null, edit = null }) {
+export function render({ rows, width, height, confirm = null, now = 0, dragging = null, start = null, order = null, drop = null, focus = null, edit = null, light = false }) {
   const items = listItems({ rows, focus, order });
   const on = focusOf(rows, focus);
   const lines = [];
@@ -410,17 +491,21 @@ export function render({ rows, width, height, confirm = null, now = 0, dragging 
   const { waiting, elsewhere } = waitingText(items, rows, focus);
   const summary = waiting === 0 ? ' nothing waiting' : waiting === 1 ? ' 1 needs input' : ` ${waiting} need input`;
   lines.push(fg(DIM, fit(summary + elsewhere, width)));
-  for (const item of place(items, { height, start, zoomed: false, editing: edit?.group ?? null })) {
+  const shown = place(items, { height, start, zoomed: false, editing: edit?.group ?? null });
+  const { above, below } = hiddenRows(items, shown);
+  // The first item's spacer counts the sessions above the view.
+  const spacer = (i) => (i === 0 && above ? fg(DIM, fit(moreText(above, true), width)) : fit('', width));
+  for (const [i, item] of shown.entries()) {
     if (item.kind === 'head') {
-      lines.push(fit('', width), heldHead(headLine(item.group, width, on === item.group, edit?.group === item.group ? edit.text : null), dragging === item.key));
+      lines.push(spacer(i), heldHead(headLine(item.group, width, on === item.group, edit?.group === item.group ? edit.text : null), dragging === item.key, light));
       continue;
     }
     const { row } = item;
     const { color } = look(row.state);
     const held = dragging !== null && dragging === row.id;
     const lead = held ? DRAG_LOOK : look(row.state);
-    const bg = held ? DRAG_BG : row.active ? ACTIVE_BG : '';
-    lines.push(fit('', width));
+    const bg = held ? dragBg(light) : row.active ? activeBg(light) : '';
+    lines.push(spacer(i));
     if (width > 6) {
       const name = fit(row.name, width - 6);
       lines.push(`${bg} ${fg(lead.color, lead.mark)} ${row.active ? bold(name) : name}${fg(DIM, CLOSE_TEXT)}${RESET}`);
@@ -437,16 +522,20 @@ export function render({ rows, width, height, confirm = null, now = 0, dragging 
       const badgeText = badge && width - textWidth(badge.text) - 2 >= BADGE_MIN_ROOM ? ` ${badge.text} ` : '';
       const text = fit(label + tag, width - textWidth(badgeText));
       lines.push(
-        bg + providerTone(row, text.slice(0, lead.length)) + fg(color, text.slice(lead.length, label.length)) +
+        bg + providerTone(row, text.slice(0, lead.length), light) + fg(color, text.slice(lead.length, label.length)) +
         fg(DIM, text.slice(label.length)) + (badgeText ? fg(badge.color, badgeText) : '') + RESET,
       );
     }
     lines.push(bg + fg(DIM, fit('   ' + row.repo, width)) + RESET);
   }
-  lines.push(fit('', width));
+  lines.push(below ? fg(DIM, fit(moreText(below, false), width)) : fit('', width));
   lines.push(fg(DIM, fit(NEW_TEXT, width)));
-  lines.push(...newGroupBox(width, drop));
-  return lines.slice(0, Math.max(0, height)).join('\n');
+  lines.push(...newGroupBox(width, drop, light));
+  if (height < 1) return '';
+  // Padded to the full height so the theme button is the last line.
+  const body = lines.slice(0, height - FOOTER_LINES);
+  while (body.length < height - FOOTER_LINES) body.push(fit('', width));
+  return [...body, themeFooter(width, light)].join('\n');
 }
 
 function confirmHit(x, id) {
@@ -455,10 +544,19 @@ function confirmHit(x, id) {
   return { kind: 'none', id: null };
 }
 
-export function hit({ x, y, rows, width, height, confirm = null, focus = null }) {
-  if (y === 1 && x > width - 3) return { kind: 'expand', id: null };
-  if (y === newLine({ rows, height, focus }) && x <= textWidth(NEW_TEXT)) return { kind: 'new', id: null };
-  for (const item of layout({ rows, height, focus })) {
+// `start` is the one the view was drawn with, so a click hits what is shown.
+export function hit({ x, y, rows, width, height, confirm = null, focus = null, light = false, start = null }) {
+  if (y === 1 && height > FOOTER_LINES && x > width - 3) return { kind: 'expand', id: null };
+  const button = themeButton(light).label.length;
+  if (y === height && width >= button + 1) return { kind: x >= 2 && x <= button + 1 ? 'theme' : 'none', id: null };
+  const items = listItems({ rows, focus });
+  const shown = place(items, { height, start, zoomed: false });
+  const { above, below } = hiddenRows(items, shown);
+  const added = newLineOf(shown);
+  if (y === added && x <= textWidth(NEW_TEXT)) return { kind: 'new', id: null };
+  if (below && y === added - 1 && x <= textWidth(moreText(below, false))) return { kind: 'scroll', id: null, delta: 1 };
+  if (above && y === shown[0].at && x <= textWidth(moreText(above, true))) return { kind: 'scroll', id: null, delta: -1 };
+  for (const item of layout({ rows, height, start, focus })) {
     const { top } = item;
     if (item.kind === 'head') {
       if (y === top + 1) return headHit(item.group, x, width);
@@ -492,7 +590,7 @@ function tableColumns(width) {
   return cols;
 }
 
-function tableCell(col, row, now, held) {
+function tableCell(col, row, now, held, light) {
   const { mark, color } = look(row.state);
   const w = col.width;
   switch (col.key) {
@@ -501,7 +599,7 @@ function tableCell(col, row, now, held) {
       const at = held ? 1 : 2;
       const cut = at + providerMark(row).length;
       return (held ? fg(DRAG_LOOK.color, DRAG_LOOK.mark) : '') + fg(color, text.slice(0, at)) +
-        providerTone(row, text.slice(at, cut)) + fg(color, text.slice(cut)) + ' ';
+        providerTone(row, text.slice(at, cut), light) + fg(color, text.slice(cut)) + ' ';
     }
     case 'session': {
       const name = fit(row.name, w - 1);
@@ -517,7 +615,7 @@ function tableCell(col, row, now, held) {
   }
 }
 
-export function renderTable({ rows, width, height, confirm = null, now = 0, dragging = null, start = null, order = null, drop = null, focus = null, edit = null }) {
+export function renderTable({ rows, width, height, confirm = null, now = 0, dragging = null, start = null, order = null, drop = null, focus = null, edit = null, light = false }) {
   const cols = tableColumns(width);
   const sum = cols.reduce((n, c) => n + c.width, 0);
   const items = listItems({ rows, focus, order });
@@ -527,29 +625,29 @@ export function renderTable({ rows, width, height, confirm = null, now = 0, drag
   const summary = ` band   ${count} session${count === 1 ? '' : 's'}, ${waiting} need${waiting === 1 ? 's' : ''} input${elsewhere}`;
   const lines = [];
   lines.push(width > 17 ? bold(fit(summary, width - 11)) + fg(DIM, COLLAPSE_TEXT) : bold(fit(summary, width)));
-  lines.push(dropTone(fit(TABLE_BOX_TEXT, width), drop));
+  lines.push(dropTone(fit(TABLE_BOX_TEXT, width), drop, light));
   lines.push(fg(DIM, fit(' ' + cols.map((c) => fit(c.title, c.width)).join(''), width)));
   for (const item of place(items, { height, start, zoomed: true, editing: edit?.group ?? null })) {
     if (item.kind === 'head') {
-      lines.push(heldHead(headLine(item.group, width, on === item.group, edit?.group === item.group ? edit.text : null), dragging === item.key));
+      lines.push(heldHead(headLine(item.group, width, on === item.group, edit?.group === item.group ? edit.text : null), dragging === item.key, light));
       continue;
     }
     const { row } = item;
     const held = dragging !== null && dragging === row.id;
-    const bg = held ? DRAG_BG : row.active ? ACTIVE_BG : '';
+    const bg = held ? dragBg(light) : row.active ? activeBg(light) : '';
     if (confirm !== null && confirm === row.id) {
       lines.push(bg + fit(CONFIRM_TEXT, width) + RESET);
       continue;
     }
     const fill = ' '.repeat(Math.max(0, width - (1 + sum) - 3));
-    lines.push(`${bg} ${cols.map((c) => tableCell(c, row, now, held)).join('')}${fill}${fg(DIM, CLOSE_TEXT)}${RESET}`);
+    lines.push(`${bg} ${cols.map((c) => tableCell(c, row, now, held, light)).join('')}${fill}${fg(DIM, CLOSE_TEXT)}${RESET}`);
   }
   return lines.slice(0, Math.max(0, height)).join('\n');
 }
 
-export function hitTable({ x, y, rows, width, height, confirm = null, focus = null }) {
+export function hitTable({ x, y, rows, width, height, confirm = null, focus = null, start = null }) {
   if (y === 1) return { kind: x > width - 11 ? 'collapse' : 'none', id: null };
-  const at = tableLayout({ rows, height, focus }).find((r) => r.y === y);
+  const at = tableLayout({ rows, height, start, focus }).find((r) => r.y === y);
   if (!at) return { kind: 'none', id: null };
   if (at.kind === 'head') return headHit(at.group, x, width);
   const id = at.row.id;
@@ -630,10 +728,11 @@ export function sectionMoves(rows, names, group) {
 // A press on row `id`, or on a head (`id` its headKey), at line y. { id,
 // order, start, drop, y, at, last, engaged, moved }: `order` is the item keys
 // listed at the press, `start` the first item shown, held for the whole drag,
-// `drop` 'new' while a row is over the new group box.
-export function dragBegin({ id, y, rows, height, zoomed = false, now, focus = null }) {
+// `drop` 'new' while a row is over the new group box. `start` is the one the
+// view was drawn with.
+export function dragBegin({ id, y, rows, height, zoomed = false, now, focus = null, start = null }) {
   const items = listItems({ rows, focus });
-  const first = spans(items, { height, start: null, zoomed })[0];
+  const first = spans(items, { height, start, zoomed })[0];
   return {
     id, y, at: now, last: now, engaged: false, moved: false, drop: null,
     order: items.map((i) => i.key),

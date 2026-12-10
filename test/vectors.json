@@ -176,11 +176,12 @@
     " ✓ summarize PR feedback    ✕ ",
     "   ✳ done 1h work #318 merged ",
     "   docs · review-fixes        ",
-    "                              ",
+    " ↓ 2 more                     ",
     " + new session                ",
     " ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐ ",
     " ┆        new group         ┆ ",
-    " └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ "
+    " └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ ",
+    "  ☀ light                     "
    ],
    "raw": [
     "\u001b[1m band                       \u001b[22m\u001b[38;5;244m⤢ \u001b[39m",
@@ -201,11 +202,12 @@
     " \u001b[38;5;71m✓\u001b[39m summarize PR feedback   \u001b[38;5;244m ✕ \u001b[39m\u001b[0m",
     "\u001b[38;5;209m   ✳ \u001b[39m\u001b[38;5;71mdone 1h\u001b[39m\u001b[38;5;244m work\u001b[39m\u001b[38;5;141m #318 merged \u001b[39m\u001b[0m",
     "\u001b[38;5;244m   docs · review-fixes        \u001b[39m\u001b[0m",
-    "                              ",
+    "\u001b[38;5;244m ↓ 2 more                     \u001b[39m",
     "\u001b[38;5;244m + new session                \u001b[39m",
     "\u001b[38;5;244m ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐ \u001b[39m",
     "\u001b[38;5;244m ┆        new group         ┆ \u001b[39m",
-    "\u001b[38;5;244m └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ \u001b[39m"
+    "\u001b[38;5;244m └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ \u001b[39m",
+    " \u001b[48;5;254m\u001b[38;5;235m ☀ light \u001b[0m                    "
    ]
   },
   {
@@ -241,11 +243,12 @@
     " ✓ summarize PR feedback    ✕ ",
     "   ✳ done 1h work #318 merged ",
     "   docs · review-fixes        ",
-    "                              ",
+    " ↓ 2 more                     ",
     " + new session                ",
     " ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐ ",
     " ┆        new group         ┆ ",
-    " └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ "
+    " └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ ",
+    "  ☀ light                     "
    ],
    "raw": [
     "\u001b[1m band                       \u001b[22m\u001b[38;5;244m⤢ \u001b[39m",
@@ -266,18 +269,19 @@
     " \u001b[38;5;71m✓\u001b[39m summarize PR feedback   \u001b[38;5;244m ✕ \u001b[39m\u001b[0m",
     "\u001b[38;5;209m   ✳ \u001b[39m\u001b[38;5;71mdone 1h\u001b[39m\u001b[38;5;244m work\u001b[39m\u001b[38;5;141m #318 merged \u001b[39m\u001b[0m",
     "\u001b[38;5;244m   docs · review-fixes        \u001b[39m\u001b[0m",
-    "                              ",
+    "\u001b[38;5;244m ↓ 2 more                     \u001b[39m",
     "\u001b[38;5;244m + new session                \u001b[39m",
     "\u001b[38;5;244m ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐ \u001b[39m",
     "\u001b[38;5;244m ┆        new group         ┆ \u001b[39m",
-    "\u001b[38;5;244m └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ \u001b[39m"
+    "\u001b[38;5;244m └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ \u001b[39m",
+    " \u001b[48;5;254m\u001b[38;5;235m ☀ light \u001b[0m                    "
    ]
   },
   {
-   "name": "normal 30x15 (2 rows fit; scrolled so the active one shows)",
+   "name": "normal 30x16 (2 rows fit; scrolled so the active one shows)",
    "view": "normal",
    "width": 30,
-   "height": 15,
+   "height": 16,
    "confirm": null,
    "rows": [
     0,
@@ -298,11 +302,12 @@
     " ● fix login redirect       ✕ ",
     "   ✳ needs input 4m    #412 ✗ ",
     "   web-app · fix-login        ",
-    "                              ",
+    " ↓ 4 more                     ",
     " + new session                ",
     " ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐ ",
     " ┆        new group         ┆ ",
-    " └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ "
+    " └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ ",
+    "  ☀ light                     "
    ],
    "raw": [
     "\u001b[1m band                       \u001b[22m\u001b[38;5;244m⤢ \u001b[39m",
@@ -315,11 +320,12 @@
     "\u001b[48;5;237m \u001b[38;5;214m●\u001b[39m \u001b[1mfix login redirect      \u001b[22m\u001b[38;5;244m ✕ \u001b[39m\u001b[0m",
     "\u001b[48;5;237m\u001b[38;5;209m   ✳ \u001b[39m\u001b[38;5;214mneeds input 4m\u001b[39m\u001b[38;5;244m   \u001b[39m\u001b[38;5;203m #412 ✗ \u001b[39m\u001b[0m",
     "\u001b[48;5;237m\u001b[38;5;244m   web-app · fix-login        \u001b[39m\u001b[0m",
-    "                              ",
+    "\u001b[38;5;244m ↓ 4 more                     \u001b[39m",
     "\u001b[38;5;244m + new session                \u001b[39m",
     "\u001b[38;5;244m ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐ \u001b[39m",
     "\u001b[38;5;244m ┆        new group         ┆ \u001b[39m",
-    "\u001b[38;5;244m └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ \u001b[39m"
+    "\u001b[38;5;244m └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ \u001b[39m",
+    " \u001b[48;5;254m\u001b[38;5;235m ☀ light \u001b[0m                    "
    ]
   },
   {
@@ -342,6 +348,8 @@
     " + ne…",
     "      ",
     "      ",
+    "      ",
+    "      ",
     "      "
    ],
    "raw": [
@@ -353,6 +361,8 @@
     "\u001b[38;5;244m   et…\u001b[39m\u001b[0m",
     "      ",
     "\u001b[38;5;244m + ne…\u001b[39m",
+    "      ",
+    "      ",
     "      ",
     "      ",
     "      "
@@ -433,10 +443,10 @@
    ]
   },
   {
-   "name": "normal 30x15, active row last (list scrolls)",
+   "name": "normal 30x16, active row last (list scrolls)",
    "view": "normal",
    "width": 30,
-   "height": 15,
+   "height": 16,
    "confirm": null,
    "rows": [
     0,
@@ -448,7 +458,7 @@
    "text": [
     " band                       ⤢ ",
     " 1 needs input                ",
-    "                              ",
+    " ↑ 3 more                     ",
     " ✓ 修复 bug 🐛 emoji        ✕ ",
     "   2d                         ",
     "   web · main                 ",
@@ -460,12 +470,13 @@
     " + new session                ",
     " ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐ ",
     " ┆        new group         ┆ ",
-    " └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ "
+    " └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ ",
+    "  ☀ light                     "
    ],
    "raw": [
     "\u001b[1m band                       \u001b[22m\u001b[38;5;244m⤢ \u001b[39m",
     "\u001b[38;5;244m 1 needs input                \u001b[39m",
-    "                              ",
+    "\u001b[38;5;244m ↑ 3 more                     \u001b[39m",
     " \u001b[38;5;244m✓\u001b[39m 修复 bug 🐛 emoji       \u001b[38;5;244m ✕ \u001b[39m\u001b[0m",
     "   \u001b[38;5;244m2d\u001b[39m\u001b[38;5;244m                         \u001b[39m\u001b[0m",
     "\u001b[38;5;244m   web · main                 \u001b[39m\u001b[0m",
@@ -477,14 +488,15 @@
     "\u001b[38;5;244m + new session                \u001b[39m",
     "\u001b[38;5;244m ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐ \u001b[39m",
     "\u001b[38;5;244m ┆        new group         ┆ \u001b[39m",
-    "\u001b[38;5;244m └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ \u001b[39m"
+    "\u001b[38;5;244m └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ \u001b[39m",
+    " \u001b[48;5;254m\u001b[38;5;235m ☀ light \u001b[0m                    "
    ]
   },
   {
-   "name": "normal 30x19, nothing waiting",
+   "name": "normal 30x20, nothing waiting",
    "view": "normal",
    "width": 30,
-   "height": 19,
+   "height": 20,
    "confirm": null,
    "rows": [
     2,
@@ -510,7 +522,8 @@
     " + new session                ",
     " ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐ ",
     " ┆        new group         ┆ ",
-    " └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ "
+    " └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ ",
+    "  ☀ light                     "
    ],
    "raw": [
     "\u001b[1m band                       \u001b[22m\u001b[38;5;244m⤢ \u001b[39m",
@@ -531,14 +544,15 @@
     "\u001b[38;5;244m + new session                \u001b[39m",
     "\u001b[38;5;244m ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐ \u001b[39m",
     "\u001b[38;5;244m ┆        new group         ┆ \u001b[39m",
-    "\u001b[38;5;244m └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ \u001b[39m"
+    "\u001b[38;5;244m └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ \u001b[39m",
+    " \u001b[48;5;254m\u001b[38;5;235m ☀ light \u001b[0m                    "
    ]
   },
   {
-   "name": "normal 20x11 (badge shown: 20 − 6 − 2 = 12)",
+   "name": "normal 20x12 (badge shown: 20 − 6 − 2 = 12)",
    "view": "normal",
    "width": 20,
-   "height": 11,
+   "height": 12,
    "confirm": null,
    "rows": [
     1
@@ -554,7 +568,8 @@
     " + new session      ",
     " ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐ ",
     " ┆   new group    ┆ ",
-    " └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ "
+    " └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ ",
+    "  ☀ light           "
    ],
    "raw": [
     "\u001b[1m band             \u001b[22m\u001b[38;5;244m⤢ \u001b[39m",
@@ -567,14 +582,15 @@
     "\u001b[38;5;244m + new session      \u001b[39m",
     "\u001b[38;5;244m ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐ \u001b[39m",
     "\u001b[38;5;244m ┆   new group    ┆ \u001b[39m",
-    "\u001b[38;5;244m └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ \u001b[39m"
+    "\u001b[38;5;244m └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ \u001b[39m",
+    " \u001b[48;5;254m\u001b[38;5;235m ☀ light \u001b[0m          "
    ]
   },
   {
-   "name": "normal 19x11 (badge dropped: 19 − 6 − 2 = 11)",
+   "name": "normal 19x12 (badge dropped: 19 − 6 − 2 = 11)",
    "view": "normal",
    "width": 19,
-   "height": 11,
+   "height": 12,
    "confirm": null,
    "rows": [
     1
@@ -590,7 +606,8 @@
     " + new session     ",
     " ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐ ",
     " ┆   new group   ┆ ",
-    " └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ "
+    " └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ ",
+    "  ☀ light          "
    ],
    "raw": [
     "\u001b[1m band            \u001b[22m\u001b[38;5;244m⤢ \u001b[39m",
@@ -603,14 +620,15 @@
     "\u001b[38;5;244m + new session     \u001b[39m",
     "\u001b[38;5;244m ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐ \u001b[39m",
     "\u001b[38;5;244m ┆   new group   ┆ \u001b[39m",
-    "\u001b[38;5;244m └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ \u001b[39m"
+    "\u001b[38;5;244m └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ \u001b[39m",
+    " \u001b[48;5;254m\u001b[38;5;235m ☀ light \u001b[0m         "
    ]
   },
   {
-   "name": "normal 30x9, no sessions (the new-session line and the new group box)",
+   "name": "normal 30x10, no sessions (the new-session line, the new group box and the theme button)",
    "view": "normal",
    "width": 30,
-   "height": 9,
+   "height": 10,
    "confirm": null,
    "rows": [],
    "text": [
@@ -620,7 +638,10 @@
     " + new session                ",
     " ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐ ",
     " ┆        new group         ┆ ",
-    " └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ "
+    " └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ ",
+    "                              ",
+    "                              ",
+    "  ☀ light                     "
    ],
    "raw": [
     "\u001b[1m band                       \u001b[22m\u001b[38;5;244m⤢ \u001b[39m",
@@ -629,14 +650,17 @@
     "\u001b[38;5;244m + new session                \u001b[39m",
     "\u001b[38;5;244m ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐ \u001b[39m",
     "\u001b[38;5;244m ┆        new group         ┆ \u001b[39m",
-    "\u001b[38;5;244m └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ \u001b[39m"
+    "\u001b[38;5;244m └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ \u001b[39m",
+    "                              ",
+    "                              ",
+    " \u001b[48;5;254m\u001b[38;5;235m ☀ light \u001b[0m                    "
    ]
   },
   {
-   "name": "normal 30x16 (one row fewer: 5 lines kept for the new-session line and the box)",
+   "name": "normal 30x17 (one row fewer: 6 lines kept for the new-session line, the box and the theme button)",
    "view": "normal",
    "width": 30,
-   "height": 16,
+   "height": 17,
    "confirm": null,
    "rows": [
     0,
@@ -654,11 +678,13 @@
     " ◌ write migration test fo… ✕ ",
     "   ✳ working 12m      #88+1 ◌ ",
     "   api · main                 ",
-    "                              ",
+    " ↓ 1 more                     ",
     " + new session                ",
     " ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐ ",
     " ┆        new group         ┆ ",
-    " └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ "
+    " └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ ",
+    "                              ",
+    "  ☀ light                     "
    ],
    "raw": [
     "\u001b[1m band                       \u001b[22m\u001b[38;5;244m⤢ \u001b[39m",
@@ -671,11 +697,13 @@
     " \u001b[38;5;75m◌\u001b[39m write migration test fo…\u001b[38;5;244m ✕ \u001b[39m\u001b[0m",
     "\u001b[38;5;209m   ✳ \u001b[39m\u001b[38;5;75mworking 12m\u001b[39m\u001b[38;5;244m     \u001b[39m\u001b[38;5;75m #88+1 ◌ \u001b[39m\u001b[0m",
     "\u001b[38;5;244m   api · main                 \u001b[39m\u001b[0m",
-    "                              ",
+    "\u001b[38;5;244m ↓ 1 more                     \u001b[39m",
     "\u001b[38;5;244m + new session                \u001b[39m",
     "\u001b[38;5;244m ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐ \u001b[39m",
     "\u001b[38;5;244m ┆        new group         ┆ \u001b[39m",
-    "\u001b[38;5;244m └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ \u001b[39m"
+    "\u001b[38;5;244m └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ \u001b[39m",
+    "                              ",
+    " \u001b[48;5;254m\u001b[38;5;235m ☀ light \u001b[0m                    "
    ]
   },
   {
@@ -712,11 +740,12 @@
     " ✓ summarize PR feedback    ✕ ",
     "   ✳ done 1h work #318 merged ",
     "   docs · review-fixes        ",
-    "                              ",
+    " ↓ 2 more                     ",
     " + new session                ",
     " ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐ ",
     " ┆        new group         ┆ ",
-    " └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ "
+    " └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ ",
+    "  ☀ light                     "
    ],
    "raw": [
     "\u001b[1m band                       \u001b[22m\u001b[38;5;244m⤢ \u001b[39m",
@@ -737,18 +766,19 @@
     " \u001b[38;5;71m✓\u001b[39m summarize PR feedback   \u001b[38;5;244m ✕ \u001b[39m\u001b[0m",
     "\u001b[38;5;209m   ✳ \u001b[39m\u001b[38;5;71mdone 1h\u001b[39m\u001b[38;5;244m work\u001b[39m\u001b[38;5;141m #318 merged \u001b[39m\u001b[0m",
     "\u001b[38;5;244m   docs · review-fixes        \u001b[39m\u001b[0m",
-    "                              ",
+    "\u001b[38;5;244m ↓ 2 more                     \u001b[39m",
     "\u001b[38;5;244m + new session                \u001b[39m",
     "\u001b[38;5;244m ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐ \u001b[39m",
     "\u001b[38;5;244m ┆        new group         ┆ \u001b[39m",
-    "\u001b[38;5;244m └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ \u001b[39m"
+    "\u001b[38;5;244m └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ \u001b[39m",
+    " \u001b[48;5;254m\u001b[38;5;235m ☀ light \u001b[0m                    "
    ]
   },
   {
-   "name": "normal 30x15, the active row held",
+   "name": "normal 30x16, the active row held",
    "view": "normal",
    "width": 30,
-   "height": 15,
+   "height": 16,
    "confirm": null,
    "dragging": "@2",
    "rows": [
@@ -770,7 +800,8 @@
     " + new session                ",
     " ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐ ",
     " ┆        new group         ┆ ",
-    " └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ "
+    " └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ ",
+    "  ☀ light                     "
    ],
    "raw": [
     "\u001b[1m band                       \u001b[22m\u001b[38;5;244m⤢ \u001b[39m",
@@ -787,7 +818,8 @@
     "\u001b[38;5;244m + new session                \u001b[39m",
     "\u001b[38;5;244m ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐ \u001b[39m",
     "\u001b[38;5;244m ┆        new group         ┆ \u001b[39m",
-    "\u001b[38;5;244m └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ \u001b[39m"
+    "\u001b[38;5;244m └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ \u001b[39m",
+    " \u001b[48;5;254m\u001b[38;5;235m ☀ light \u001b[0m                    "
    ]
   },
   {
@@ -829,7 +861,7 @@
    ]
   },
   {
-   "name": "normal 8x2 (header with ⤢)",
+   "name": "normal 8x2 (header with ⤢; the last line is blank, too narrow for the theme button)",
    "view": "normal",
    "width": 8,
    "height": 2,
@@ -839,11 +871,11 @@
    ],
    "text": [
     " band ⤢ ",
-    " nothin…"
+    "        "
    ],
    "raw": [
     "\u001b[1m band \u001b[22m\u001b[38;5;244m⤢ \u001b[39m",
-    "\u001b[38;5;244m nothin…\u001b[39m"
+    "        "
    ]
   },
   {
@@ -857,11 +889,11 @@
    ],
    "text": [
     " band  ",
-    " nothi…"
+    "       "
    ],
    "raw": [
     "\u001b[1m band  \u001b[22m",
-    "\u001b[38;5;244m nothi…\u001b[39m"
+    "       "
    ]
   },
   {
@@ -979,10 +1011,10 @@
    ]
   },
   {
-   "name": "normal 30x31, groups: ungrouped rows first, then each group under its head",
+   "name": "normal 30x32, groups: ungrouped rows first, then each group under its head",
    "view": "normal",
    "width": 30,
-   "height": 31,
+   "height": 32,
    "confirm": null,
    "rows": [
     0,
@@ -1022,7 +1054,8 @@
     " + new session                ",
     " ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐ ",
     " ┆        new group         ┆ ",
-    " └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ "
+    " └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ ",
+    "  ☀ light                     "
    ],
    "raw": [
     "\u001b[1m band                       \u001b[22m\u001b[38;5;244m⤢ \u001b[39m",
@@ -1055,14 +1088,15 @@
     "\u001b[38;5;244m + new session                \u001b[39m",
     "\u001b[38;5;244m ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐ \u001b[39m",
     "\u001b[38;5;244m ┆        new group         ┆ \u001b[39m",
-    "\u001b[38;5;244m └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ \u001b[39m"
+    "\u001b[38;5;244m └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ \u001b[39m",
+    " \u001b[48;5;254m\u001b[38;5;235m ☀ light \u001b[0m                    "
    ]
   },
   {
-   "name": "normal 30x31, focus on web (◉; the count adds the rows elsewhere)",
+   "name": "normal 30x32, focus on web (◉; the count adds the rows elsewhere)",
    "view": "normal",
    "width": 30,
-   "height": 31,
+   "height": 32,
    "confirm": null,
    "focus": "web",
    "rows": [
@@ -1089,7 +1123,22 @@
     " + new session                ",
     " ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐ ",
     " ┆        new group         ┆ ",
-    " └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ "
+    " └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "  ☀ light                     "
    ],
    "raw": [
     "\u001b[1m band                       \u001b[22m\u001b[38;5;244m⤢ \u001b[39m",
@@ -1108,14 +1157,29 @@
     "\u001b[38;5;244m + new session                \u001b[39m",
     "\u001b[38;5;244m ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐ \u001b[39m",
     "\u001b[38;5;244m ┆        new group         ┆ \u001b[39m",
-    "\u001b[38;5;244m └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ \u001b[39m"
+    "\u001b[38;5;244m └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ \u001b[39m",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    " \u001b[48;5;254m\u001b[38;5;235m ☀ light \u001b[0m                    "
    ]
   },
   {
-   "name": "normal 30x31, web being renamed",
+   "name": "normal 30x32, web being renamed",
    "view": "normal",
    "width": 30,
-   "height": 31,
+   "height": 32,
    "confirm": null,
    "edit": {
     "group": "web",
@@ -1159,7 +1223,8 @@
     " + new session                ",
     " ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐ ",
     " ┆        new group         ┆ ",
-    " └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ "
+    " └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ ",
+    "  ☀ light                     "
    ],
    "raw": [
     "\u001b[1m band                       \u001b[22m\u001b[38;5;244m⤢ \u001b[39m",
@@ -1192,14 +1257,15 @@
     "\u001b[38;5;244m + new session                \u001b[39m",
     "\u001b[38;5;244m ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐ \u001b[39m",
     "\u001b[38;5;244m ┆        new group         ┆ \u001b[39m",
-    "\u001b[38;5;244m └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ \u001b[39m"
+    "\u001b[38;5;244m └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ \u001b[39m",
+    " \u001b[48;5;254m\u001b[38;5;235m ☀ light \u001b[0m                    "
    ]
   },
   {
-   "name": "normal 30x31, @1 held over the new group box",
+   "name": "normal 30x32, @1 held over the new group box",
    "view": "normal",
    "width": 30,
-   "height": 31,
+   "height": 32,
    "confirm": null,
    "dragging": "@1",
    "drop": "new",
@@ -1241,7 +1307,8 @@
     " + new session                ",
     " ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐ ",
     " ┆        new group         ┆ ",
-    " └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ "
+    " └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ ",
+    "  ☀ light                     "
    ],
    "raw": [
     "\u001b[1m band                       \u001b[22m\u001b[38;5;244m⤢ \u001b[39m",
@@ -1274,14 +1341,15 @@
     "\u001b[38;5;244m + new session                \u001b[39m",
     "\u001b[48;5;239m\u001b[38;5;75m ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐ \u001b[39m\u001b[0m",
     "\u001b[48;5;239m\u001b[38;5;75m ┆        new group         ┆ \u001b[39m\u001b[0m",
-    "\u001b[48;5;239m\u001b[38;5;75m └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ \u001b[39m\u001b[0m"
+    "\u001b[48;5;239m\u001b[38;5;75m └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ \u001b[39m\u001b[0m",
+    " \u001b[48;5;254m\u001b[38;5;235m ☀ light \u001b[0m                    "
    ]
   },
   {
-   "name": "normal 13x7 (the narrowest new group box)",
+   "name": "normal 13x8 (the narrowest new group box)",
    "view": "normal",
    "width": 13,
-   "height": 7,
+   "height": 8,
    "confirm": null,
    "rows": [],
    "text": [
@@ -1291,7 +1359,8 @@
     " + new sessi…",
     " ┌┄┄┄┄┄┄┄┄┄┐ ",
     " ┆new group┆ ",
-    " └┄┄┄┄┄┄┄┄┄┘ "
+    " └┄┄┄┄┄┄┄┄┄┘ ",
+    "  ☀ light    "
    ],
    "raw": [
     "\u001b[1m band      \u001b[22m\u001b[38;5;244m⤢ \u001b[39m",
@@ -1300,14 +1369,15 @@
     "\u001b[38;5;244m + new sessi…\u001b[39m",
     "\u001b[38;5;244m ┌┄┄┄┄┄┄┄┄┄┐ \u001b[39m",
     "\u001b[38;5;244m ┆new group┆ \u001b[39m",
-    "\u001b[38;5;244m └┄┄┄┄┄┄┄┄┄┘ \u001b[39m"
+    "\u001b[38;5;244m └┄┄┄┄┄┄┄┄┄┘ \u001b[39m",
+    " \u001b[48;5;254m\u001b[38;5;235m ☀ light \u001b[0m   "
    ]
   },
   {
-   "name": "normal 12x7 (no room for the box's label: blank lines)",
+   "name": "normal 12x8 (no room for the box's label: blank lines)",
    "view": "normal",
    "width": 12,
-   "height": 7,
+   "height": 8,
    "confirm": null,
    "rows": [],
    "text": [
@@ -1317,7 +1387,8 @@
     " + new sess…",
     "            ",
     "            ",
-    "            "
+    "            ",
+    "  ☀ light   "
    ],
    "raw": [
     "\u001b[1m band     \u001b[22m\u001b[38;5;244m⤢ \u001b[39m",
@@ -1326,7 +1397,8 @@
     "\u001b[38;5;244m + new sess…\u001b[39m",
     "            ",
     "            ",
-    "            "
+    "            ",
+    " \u001b[48;5;254m\u001b[38;5;235m ☀ light \u001b[0m  "
    ]
   },
   {
@@ -1398,6 +1470,457 @@
     " \u001b[38;5;176m\u001b[1mweb\u001b[22m ────────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[39m\u001b[38;5;75m ◉ \u001b[39m",
     "\u001b[48;5;239m \u001b[38;5;75m↕\u001b[39m\u001b[38;5;214m \u001b[39m\u001b[38;5;209m✳ \u001b[39m\u001b[38;5;214mneeds input 9m  \u001b[39m cache the token… web-app · cache               \u001b[38;5;244m                            \u001b[39m\u001b[38;5;214mquestion            \u001b[39m\u001b[38;5;244m ✕ \u001b[39m\u001b[0m",
     " \u001b[38;5;75m◌ \u001b[39m\u001b[38;5;110m▣ \u001b[39m\u001b[38;5;75mworking 2m      \u001b[39m move auth to mi… web-app · auth-mw             \u001b[38;5;71m#77 passing                 \u001b[39m\u001b[38;5;75m                    \u001b[39m\u001b[38;5;244m ✕ \u001b[39m\u001b[0m"
+   ]
+  },
+  {
+   "name": "normal 30x24, light theme (☾ dark button; active background 254)",
+   "view": "normal",
+   "width": 30,
+   "height": 24,
+   "confirm": null,
+   "light": true,
+   "rows": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "text": [
+    " band                       ⤢ ",
+    " 2 need input                 ",
+    "                              ",
+    " ● plan the importer        ✕ ",
+    "   ✳ needs input 31m work     ",
+    "   etl · main                 ",
+    "                              ",
+    " ● fix login redirect       ✕ ",
+    "   ✳ needs input 4m    #412 ✗ ",
+    "   web-app · fix-login        ",
+    "                              ",
+    " ◌ write migration test fo… ✕ ",
+    "   ✳ working 12m      #88+1 ◌ ",
+    "   api · main                 ",
+    "                              ",
+    " ✓ summarize PR feedback    ✕ ",
+    "   ✳ done 1h work #318 merged ",
+    "   docs · review-fixes        ",
+    " ↓ 2 more                     ",
+    " + new session                ",
+    " ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐ ",
+    " ┆        new group         ┆ ",
+    " └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ ",
+    "  ☾ dark                      "
+   ],
+   "raw": [
+    "\u001b[1m band                       \u001b[22m\u001b[38;5;244m⤢ \u001b[39m",
+    "\u001b[38;5;244m 2 need input                 \u001b[39m",
+    "                              ",
+    " \u001b[38;5;214m●\u001b[39m plan the importer       \u001b[38;5;244m ✕ \u001b[39m\u001b[0m",
+    "\u001b[38;5;209m   ✳ \u001b[39m\u001b[38;5;214mneeds input 31m\u001b[39m\u001b[38;5;244m work     \u001b[39m\u001b[0m",
+    "\u001b[38;5;244m   etl · main                 \u001b[39m\u001b[0m",
+    "                              ",
+    "\u001b[48;5;254m \u001b[38;5;214m●\u001b[39m \u001b[1mfix login redirect      \u001b[22m\u001b[38;5;244m ✕ \u001b[39m\u001b[0m",
+    "\u001b[48;5;254m\u001b[38;5;209m   ✳ \u001b[39m\u001b[38;5;214mneeds input 4m\u001b[39m\u001b[38;5;244m   \u001b[39m\u001b[38;5;203m #412 ✗ \u001b[39m\u001b[0m",
+    "\u001b[48;5;254m\u001b[38;5;244m   web-app · fix-login        \u001b[39m\u001b[0m",
+    "                              ",
+    " \u001b[38;5;75m◌\u001b[39m write migration test fo…\u001b[38;5;244m ✕ \u001b[39m\u001b[0m",
+    "\u001b[38;5;209m   ✳ \u001b[39m\u001b[38;5;75mworking 12m\u001b[39m\u001b[38;5;244m     \u001b[39m\u001b[38;5;75m #88+1 ◌ \u001b[39m\u001b[0m",
+    "\u001b[38;5;244m   api · main                 \u001b[39m\u001b[0m",
+    "                              ",
+    " \u001b[38;5;71m✓\u001b[39m summarize PR feedback   \u001b[38;5;244m ✕ \u001b[39m\u001b[0m",
+    "\u001b[38;5;209m   ✳ \u001b[39m\u001b[38;5;71mdone 1h\u001b[39m\u001b[38;5;244m work\u001b[39m\u001b[38;5;141m #318 merged \u001b[39m\u001b[0m",
+    "\u001b[38;5;244m   docs · review-fixes        \u001b[39m\u001b[0m",
+    "\u001b[38;5;244m ↓ 2 more                     \u001b[39m",
+    "\u001b[38;5;244m + new session                \u001b[39m",
+    "\u001b[38;5;244m ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐ \u001b[39m",
+    "\u001b[38;5;244m ┆        new group         ┆ \u001b[39m",
+    "\u001b[38;5;244m └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ \u001b[39m",
+    " \u001b[48;5;236m\u001b[38;5;252m ☾ dark \u001b[0m                     "
+   ]
+  },
+  {
+   "name": "normal 30x24, light theme, @1 held over the new group box (background 252)",
+   "view": "normal",
+   "width": 30,
+   "height": 24,
+   "confirm": null,
+   "light": true,
+   "dragging": "@1",
+   "drop": "new",
+   "rows": [
+    0,
+    5
+   ],
+   "text": [
+    " band                       ⤢ ",
+    " 1 needs input                ",
+    "                              ",
+    " ↕ plan the importer        ✕ ",
+    "   ✳ needs input 31m work     ",
+    "   etl · main                 ",
+    "                              ",
+    " · no state yet             ✕ ",
+    "   ⬡                #7 closed ",
+    "   scratch                    ",
+    "                              ",
+    " + new session                ",
+    " ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐ ",
+    " ┆        new group         ┆ ",
+    " └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "  ☾ dark                      "
+   ],
+   "raw": [
+    "\u001b[1m band                       \u001b[22m\u001b[38;5;244m⤢ \u001b[39m",
+    "\u001b[38;5;244m 1 needs input                \u001b[39m",
+    "                              ",
+    "\u001b[48;5;252m \u001b[38;5;75m↕\u001b[39m plan the importer       \u001b[38;5;244m ✕ \u001b[39m\u001b[0m",
+    "\u001b[48;5;252m\u001b[38;5;209m   ✳ \u001b[39m\u001b[38;5;214mneeds input 31m\u001b[39m\u001b[38;5;244m work     \u001b[39m\u001b[0m",
+    "\u001b[48;5;252m\u001b[38;5;244m   etl · main                 \u001b[39m\u001b[0m",
+    "                              ",
+    " \u001b[38;5;244m·\u001b[39m no state yet            \u001b[38;5;244m ✕ \u001b[39m\u001b[0m",
+    "\u001b[38;5;240m   ⬡ \u001b[39m\u001b[38;5;244m\u001b[39m\u001b[38;5;244m              \u001b[39m\u001b[38;5;244m #7 closed \u001b[39m\u001b[0m",
+    "\u001b[38;5;244m   scratch                    \u001b[39m\u001b[0m",
+    "                              ",
+    "\u001b[38;5;244m + new session                \u001b[39m",
+    "\u001b[48;5;252m\u001b[38;5;75m ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐ \u001b[39m\u001b[0m",
+    "\u001b[48;5;252m\u001b[38;5;75m ┆        new group         ┆ \u001b[39m\u001b[0m",
+    "\u001b[48;5;252m\u001b[38;5;75m └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ \u001b[39m\u001b[0m",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    " \u001b[48;5;236m\u001b[38;5;252m ☾ dark \u001b[0m                     "
+   ]
+  },
+  {
+   "name": "normal 30x14, the theme button padded under a short list",
+   "view": "normal",
+   "width": 30,
+   "height": 14,
+   "confirm": null,
+   "rows": [
+    6
+   ],
+   "text": [
+    " band                       ⤢ ",
+    " nothing waiting              ",
+    "                              ",
+    " ✓ retry flaky test         ✕ ",
+    "   ✳ done now        #502+1 ✓ ",
+    "   api · fix-ci               ",
+    "                              ",
+    " + new session                ",
+    " ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐ ",
+    " ┆        new group         ┆ ",
+    " └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ ",
+    "                              ",
+    "                              ",
+    "  ☀ light                     "
+   ],
+   "raw": [
+    "\u001b[1m band                       \u001b[22m\u001b[38;5;244m⤢ \u001b[39m",
+    "\u001b[38;5;244m nothing waiting              \u001b[39m",
+    "                              ",
+    "\u001b[48;5;237m \u001b[38;5;71m✓\u001b[39m \u001b[1mretry flaky test        \u001b[22m\u001b[38;5;244m ✕ \u001b[39m\u001b[0m",
+    "\u001b[48;5;237m\u001b[38;5;209m   ✳ \u001b[39m\u001b[38;5;71mdone now\u001b[39m\u001b[38;5;244m       \u001b[39m\u001b[38;5;71m #502+1 ✓ \u001b[39m\u001b[0m",
+    "\u001b[48;5;237m\u001b[38;5;244m   api · fix-ci               \u001b[39m\u001b[0m",
+    "                              ",
+    "\u001b[38;5;244m + new session                \u001b[39m",
+    "\u001b[38;5;244m ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐ \u001b[39m",
+    "\u001b[38;5;244m ┆        new group         ┆ \u001b[39m",
+    "\u001b[38;5;244m └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ \u001b[39m",
+    "                              ",
+    "                              ",
+    " \u001b[48;5;254m\u001b[38;5;235m ☀ light \u001b[0m                    "
+   ]
+  },
+  {
+   "name": "normal 9x3 (one column short of the theme button: blank)",
+   "view": "normal",
+   "width": 9,
+   "height": 3,
+   "confirm": null,
+   "rows": [],
+   "text": [
+    " band  ⤢ ",
+    " nothing…",
+    "         "
+   ],
+   "raw": [
+    "\u001b[1m band  \u001b[22m\u001b[38;5;244m⤢ \u001b[39m",
+    "\u001b[38;5;244m nothing…\u001b[39m",
+    "         "
+   ]
+  },
+  {
+   "name": "normal 10x3 (the narrowest theme button)",
+   "view": "normal",
+   "width": 10,
+   "height": 3,
+   "confirm": null,
+   "rows": [],
+   "text": [
+    " band   ⤢ ",
+    " nothing …",
+    "  ☀ light "
+   ],
+   "raw": [
+    "\u001b[1m band   \u001b[22m\u001b[38;5;244m⤢ \u001b[39m",
+    "\u001b[38;5;244m nothing …\u001b[39m",
+    " \u001b[48;5;254m\u001b[38;5;235m ☀ light \u001b[0m"
+   ]
+  },
+  {
+   "name": "normal 30x24, scrolled to start 2 (↑ 2 more, ↓ 2 more)",
+   "view": "normal",
+   "width": 30,
+   "height": 24,
+   "confirm": null,
+   "start": 2,
+   "rows": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "text": [
+    " band                       ⤢ ",
+    " 3 need input                 ",
+    " ↑ 2 more                     ",
+    " ◌ write migration test fo… ✕ ",
+    "   ✳ working 12m      #88+1 ◌ ",
+    "   api · main                 ",
+    "                              ",
+    " ✓ summarize PR feedback    ✕ ",
+    "   ✳ done 1h work #318 merged ",
+    "   docs · review-fixes        ",
+    "                              ",
+    " ✓ 修复 bug 🐛 emoji        ✕ ",
+    "   2d                         ",
+    "   web · main                 ",
+    "                              ",
+    " · no state yet             ✕ ",
+    "   ⬡                #7 closed ",
+    "   scratch                    ",
+    " ↓ 2 more                     ",
+    " + new session                ",
+    " ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐ ",
+    " ┆        new group         ┆ ",
+    " └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ ",
+    "  ☀ light                     "
+   ],
+   "raw": [
+    "\u001b[1m band                       \u001b[22m\u001b[38;5;244m⤢ \u001b[39m",
+    "\u001b[38;5;244m 3 need input                 \u001b[39m",
+    "\u001b[38;5;244m ↑ 2 more                     \u001b[39m",
+    " \u001b[38;5;75m◌\u001b[39m write migration test fo…\u001b[38;5;244m ✕ \u001b[39m\u001b[0m",
+    "\u001b[38;5;209m   ✳ \u001b[39m\u001b[38;5;75mworking 12m\u001b[39m\u001b[38;5;244m     \u001b[39m\u001b[38;5;75m #88+1 ◌ \u001b[39m\u001b[0m",
+    "\u001b[38;5;244m   api · main                 \u001b[39m\u001b[0m",
+    "                              ",
+    " \u001b[38;5;71m✓\u001b[39m summarize PR feedback   \u001b[38;5;244m ✕ \u001b[39m\u001b[0m",
+    "\u001b[38;5;209m   ✳ \u001b[39m\u001b[38;5;71mdone 1h\u001b[39m\u001b[38;5;244m work\u001b[39m\u001b[38;5;141m #318 merged \u001b[39m\u001b[0m",
+    "\u001b[38;5;244m   docs · review-fixes        \u001b[39m\u001b[0m",
+    "                              ",
+    " \u001b[38;5;244m✓\u001b[39m 修复 bug 🐛 emoji       \u001b[38;5;244m ✕ \u001b[39m\u001b[0m",
+    "   \u001b[38;5;244m2d\u001b[39m\u001b[38;5;244m                         \u001b[39m\u001b[0m",
+    "\u001b[38;5;244m   web · main                 \u001b[39m\u001b[0m",
+    "                              ",
+    " \u001b[38;5;244m·\u001b[39m no state yet            \u001b[38;5;244m ✕ \u001b[39m\u001b[0m",
+    "\u001b[38;5;252m   ⬡ \u001b[39m\u001b[38;5;244m\u001b[39m\u001b[38;5;244m              \u001b[39m\u001b[38;5;244m #7 closed \u001b[39m\u001b[0m",
+    "\u001b[38;5;244m   scratch                    \u001b[39m\u001b[0m",
+    "\u001b[38;5;244m ↓ 2 more                     \u001b[39m",
+    "\u001b[38;5;244m + new session                \u001b[39m",
+    "\u001b[38;5;244m ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐ \u001b[39m",
+    "\u001b[38;5;244m ┆        new group         ┆ \u001b[39m",
+    "\u001b[38;5;244m └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ \u001b[39m",
+    " \u001b[48;5;254m\u001b[38;5;235m ☀ light \u001b[0m                    "
+   ]
+  },
+  {
+   "name": "normal 30x24, start 9 is past the end: clamped where the last row is in view (↑ only)",
+   "view": "normal",
+   "width": 30,
+   "height": 24,
+   "confirm": null,
+   "start": 9,
+   "rows": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "text": [
+    " band                       ⤢ ",
+    " 2 need input                 ",
+    " ↑ 3 more                     ",
+    " ✓ summarize PR feedback    ✕ ",
+    "   ✳ done 1h work #318 merged ",
+    "   docs · review-fixes        ",
+    "                              ",
+    " ✓ 修复 bug 🐛 emoji        ✕ ",
+    "   2d                         ",
+    "   web · main                 ",
+    "                              ",
+    " · no state yet             ✕ ",
+    "   ⬡                #7 closed ",
+    "   scratch                    ",
+    "                              ",
+    " ✓ retry flaky test         ✕ ",
+    "   ✳ done now        #502+1 ✓ ",
+    "   api · fix-ci               ",
+    "                              ",
+    " + new session                ",
+    " ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐ ",
+    " ┆        new group         ┆ ",
+    " └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ ",
+    "  ☀ light                     "
+   ],
+   "raw": [
+    "\u001b[1m band                       \u001b[22m\u001b[38;5;244m⤢ \u001b[39m",
+    "\u001b[38;5;244m 2 need input                 \u001b[39m",
+    "\u001b[38;5;244m ↑ 3 more                     \u001b[39m",
+    " \u001b[38;5;71m✓\u001b[39m summarize PR feedback   \u001b[38;5;244m ✕ \u001b[39m\u001b[0m",
+    "\u001b[38;5;209m   ✳ \u001b[39m\u001b[38;5;71mdone 1h\u001b[39m\u001b[38;5;244m work\u001b[39m\u001b[38;5;141m #318 merged \u001b[39m\u001b[0m",
+    "\u001b[38;5;244m   docs · review-fixes        \u001b[39m\u001b[0m",
+    "                              ",
+    " \u001b[38;5;244m✓\u001b[39m 修复 bug 🐛 emoji       \u001b[38;5;244m ✕ \u001b[39m\u001b[0m",
+    "   \u001b[38;5;244m2d\u001b[39m\u001b[38;5;244m                         \u001b[39m\u001b[0m",
+    "\u001b[38;5;244m   web · main                 \u001b[39m\u001b[0m",
+    "                              ",
+    " \u001b[38;5;244m·\u001b[39m no state yet            \u001b[38;5;244m ✕ \u001b[39m\u001b[0m",
+    "\u001b[38;5;252m   ⬡ \u001b[39m\u001b[38;5;244m\u001b[39m\u001b[38;5;244m              \u001b[39m\u001b[38;5;244m #7 closed \u001b[39m\u001b[0m",
+    "\u001b[38;5;244m   scratch                    \u001b[39m\u001b[0m",
+    "                              ",
+    "\u001b[48;5;237m \u001b[38;5;71m✓\u001b[39m \u001b[1mretry flaky test        \u001b[22m\u001b[38;5;244m ✕ \u001b[39m\u001b[0m",
+    "\u001b[48;5;237m\u001b[38;5;209m   ✳ \u001b[39m\u001b[38;5;71mdone now\u001b[39m\u001b[38;5;244m       \u001b[39m\u001b[38;5;71m #502+1 ✓ \u001b[39m\u001b[0m",
+    "\u001b[48;5;237m\u001b[38;5;244m   api · fix-ci               \u001b[39m\u001b[0m",
+    "                              ",
+    "\u001b[38;5;244m + new session                \u001b[39m",
+    "\u001b[38;5;244m ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐ \u001b[39m",
+    "\u001b[38;5;244m ┆        new group         ┆ \u001b[39m",
+    "\u001b[38;5;244m └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ \u001b[39m",
+    " \u001b[48;5;254m\u001b[38;5;235m ☀ light \u001b[0m                    "
+   ]
+  },
+  {
+   "name": "normal 30x24, groups scrolled past a head (the markers count sessions)",
+   "view": "normal",
+   "width": 30,
+   "height": 24,
+   "confirm": null,
+   "start": 2,
+   "rows": [
+    0,
+    7,
+    2,
+    8,
+    9
+   ],
+   "text": [
+    " band                       ⤢ ",
+    " 2 need input                 ",
+    " ↑ 2 more                     ",
+    " web ────────────────────── ◎ ",
+    "                              ",
+    " ● cache the token lookup   ✕ ",
+    "   ✳ needs input 9m           ",
+    "   web-app · cache            ",
+    "                              ",
+    " ◌ move auth to middleware  ✕ ",
+    "   ▣ working 2m         #77 ✓ ",
+    "   web-app · auth-mw          ",
+    "                              ",
+    " release prep ───────────── ◎ ",
+    "                              ",
+    " ✓ draft the 2.4 notes      ✕ ",
+    "   done 20m                   ",
+    "   docs · release-2.4         ",
+    "                              ",
+    " + new session                ",
+    " ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐ ",
+    " ┆        new group         ┆ ",
+    " └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ ",
+    "  ☀ light                     "
+   ],
+   "raw": [
+    "\u001b[1m band                       \u001b[22m\u001b[38;5;244m⤢ \u001b[39m",
+    "\u001b[38;5;244m 2 need input                 \u001b[39m",
+    "\u001b[38;5;244m ↑ 2 more                     \u001b[39m",
+    " \u001b[38;5;176m\u001b[1mweb\u001b[22m ──────────────────────\u001b[39m\u001b[38;5;244m ◎ \u001b[39m",
+    "                              ",
+    " \u001b[38;5;214m●\u001b[39m cache the token lookup  \u001b[38;5;244m ✕ \u001b[39m\u001b[0m",
+    "\u001b[38;5;209m   ✳ \u001b[39m\u001b[38;5;214mneeds input 9m\u001b[39m\u001b[38;5;244m           \u001b[39m\u001b[0m",
+    "\u001b[38;5;244m   web-app · cache            \u001b[39m\u001b[0m",
+    "                              ",
+    " \u001b[38;5;75m◌\u001b[39m move auth to middleware \u001b[38;5;244m ✕ \u001b[39m\u001b[0m",
+    "\u001b[38;5;110m   ▣ \u001b[39m\u001b[38;5;75mworking 2m\u001b[39m\u001b[38;5;244m        \u001b[39m\u001b[38;5;71m #77 ✓ \u001b[39m\u001b[0m",
+    "\u001b[38;5;244m   web-app · auth-mw          \u001b[39m\u001b[0m",
+    "                              ",
+    " \u001b[38;5;176m\u001b[1mrelease prep\u001b[22m ─────────────\u001b[39m\u001b[38;5;244m ◎ \u001b[39m",
+    "                              ",
+    " \u001b[38;5;71m✓\u001b[39m draft the 2.4 notes     \u001b[38;5;244m ✕ \u001b[39m\u001b[0m",
+    "   \u001b[38;5;71mdone 20m\u001b[39m\u001b[38;5;244m                   \u001b[39m\u001b[0m",
+    "\u001b[38;5;244m   docs · release-2.4         \u001b[39m\u001b[0m",
+    "                              ",
+    "\u001b[38;5;244m + new session                \u001b[39m",
+    "\u001b[38;5;244m ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐ \u001b[39m",
+    "\u001b[38;5;244m ┆        new group         ┆ \u001b[39m",
+    "\u001b[38;5;244m └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ \u001b[39m",
+    " \u001b[48;5;254m\u001b[38;5;235m ☀ light \u001b[0m                    "
+   ]
+  },
+  {
+   "name": "table 120x6, light theme, scrolled to start 2",
+   "view": "table",
+   "width": 120,
+   "height": 6,
+   "confirm": null,
+   "light": true,
+   "start": 2,
+   "rows": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "text": [
+    " band   6 sessions, 2 need input                                                                             ⤡ collapse ",
+    " ┆ new group ┆                                                                                                          ",
+    " STATE                SESSION          REPO · BRANCH                 PR · CI                     WAITING ON             ",
+    " ◌ ✳ working 12m      write migration… api · main                    #88 running, #90 passing                         ✕ ",
+    " ✓ ✳ done 1h          summarize PR fe… docs · review-fixes           #318 merged                                      ✕ ",
+    " ✓ 2d                 修复 bug 🐛 emo… web · main                                                                     ✕ "
+   ],
+   "raw": [
+    "\u001b[1m band   6 sessions, 2 need input                                                                             \u001b[22m\u001b[38;5;244m⤡ collapse \u001b[39m",
+    "\u001b[38;5;244m ┆ new group ┆                                                                                                          \u001b[39m",
+    "\u001b[38;5;244m STATE                SESSION          REPO · BRANCH                 PR · CI                     WAITING ON             \u001b[39m",
+    " \u001b[38;5;75m◌ \u001b[39m\u001b[38;5;209m✳ \u001b[39m\u001b[38;5;75mworking 12m     \u001b[39m write migration… api · main                    \u001b[38;5;75m#88 running, #90 passing    \u001b[39m\u001b[38;5;75m                    \u001b[39m\u001b[38;5;244m ✕ \u001b[39m\u001b[0m",
+    " \u001b[38;5;71m✓ \u001b[39m\u001b[38;5;209m✳ \u001b[39m\u001b[38;5;71mdone 1h         \u001b[39m summarize PR fe… docs · review-fixes           \u001b[38;5;141m#318 merged                 \u001b[39m\u001b[38;5;71m                    \u001b[39m\u001b[38;5;244m ✕ \u001b[39m\u001b[0m",
+    " \u001b[38;5;244m✓ \u001b[39m\u001b[38;5;244m2d                \u001b[39m 修复 bug 🐛 emo… web · main                    \u001b[38;5;244m                            \u001b[39m\u001b[38;5;244m                    \u001b[39m\u001b[38;5;244m ✕ \u001b[39m\u001b[0m"
    ]
   }
  ]
