@@ -13,7 +13,7 @@ const W = 30, PANE = 54, COLS = W + 1 + PANE, ROWS = 24;
 const CW = 7.8, LH = 17, PAD = 12, BAR = 28, CAP = 34;
 const NOW = 1763300000;
 const WIDE = 44;
-const COLOR = { 214: '#ffaf00', 71: '#5faf5f', 75: '#5fafff', 244: '#808080', 203: '#ff5f5f', 141: '#af87ff', 209: '#ff875f', 252: '#d0d0d0', 110: '#87afd7', 235: '#262626' };
+const COLOR = { 214: '#ffaf00', 71: '#5faf5f', 75: '#5fafff', 244: '#808080', 203: '#ff5f5f', 141: '#af87ff', 209: '#ff875f', 252: '#d0d0d0', 110: '#87afd7', 235: '#262626', 176: '#d787d7' };
 // Backgrounds other than the active one: the theme button's.
 const BACK = { 254: '#e4e4e4' };
 const FG = '#d0d0d0', BG = '#1c1c1c', ACTIVE = '#3a3a3a', DIM = '#808080', HI = '#ffffff';
@@ -59,6 +59,8 @@ const PANES = {
   thinking: [[`> ${PROMPT}`], [], ['✻ Thinking…', COLOR[214]]],
   reading: [[`> ${PROMPT}`], [], ['● Read src/api/upload.ts'], [], WORKING],
   searching: [[`> ${PROMPT}`], [], ['● Read src/api/upload.ts'], ['● Search(pattern: "rateLimit")'], [], WORKING],
+  principal: [['> /principal section'], [], WORKING],
+  leading: [['> /principal section'], [], ['● Bash(band section)'], ['  ⎿ section: web-app', DIM], ['    @1  claude  done 1m', DIM], ['    @4  claude  working 1m', DIM], [], ['● Two sessions are mine. #412 is'], ['  green. May I merge finished work?'], [], ['> ', HI]],
 };
 
 const base = (over = {}) => ({ tag: '', wait: '', model: '', pr: '', ...over });
@@ -200,7 +202,25 @@ wait(1.3);
 show({ rows: [...after({ plain: true }), busy({ name: PROMPT })], pane: PANES.reading, w: WIDE });
 wait(1.7);
 show({ rows: [...after({ plain: true }), busy({ name: 'Add upload rate limiting' })], pane: PANES.searching, w: WIDE });
-wait(2.8);
+wait(2.4);
+
+caption('Put the sessions of one project in a group.');
+const grouped = (o) => ({ group: 'web-app', ...o });
+const members = (o) => [planned, oneSeen(grouped()), busy(grouped({ name: 'Add upload rate limiting', ...o }))];
+show({ rows: members(), pane: PANES.searching, w: WIDE });
+wait(1.8);
+
+caption('♔ starts its principal: a session that runs the others.');
+move(8, 9, 0.9);
+click();
+const led = t;
+const principal = (o) => grouped(base({ id: '@5', name: 'principal', repo: 'web-app · main', provider: 'claude', principal: true, active: true, ...o }));
+show({ rows: [...members({ active: false }), principal({ state: 'working', since: NOW + led })], pane: PANES.principal, w: WIDE });
+wait(1.6);
+const asks = t;
+caption('It starts work, lands it, and asks you only what is yours to decide.');
+show({ rows: [...members({ active: false }), principal({ state: 'done', since: NOW + asks })], pane: PANES.leading, w: WIDE });
+wait(3.4);
 points.push([t, ...at, false]);
 const total = t;
 
@@ -210,7 +230,7 @@ function screen(state) {
     return renderTable({ rows: state.rows, width: COLS, height: ROWS, now }).split('\n').map(runs);
   }
   const w = state.w || W;
-  const side = render({ rows: state.rows, width: w, height: ROWS, now, dragging: state.dragging || null }).split('\n').map(runs);
+  const side = render({ rows: state.rows, width: w, height: ROWS, now, offer: true, dragging: state.dragging || null }).split('\n').map(runs);
   const lines = [];
   for (let i = 0; i < ROWS; i++) {
     lines.push([...(side[i] || [{ text: ' '.repeat(w) }]), SEP, ...paneLine(state.pane[i], COLS - 1 - w)]);

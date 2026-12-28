@@ -1,5 +1,5 @@
 #!/bin/sh
-# band-new [-n title] [-t tag] [-g group] [-m model] [-C dir] [--no-attach] [-- command words...]
+# band-new [-n title] [-t tag] [-g group [--principal]] [-m model] [-C dir] [--no-attach] [-- command words...]
 # Opens one band window (sidebar + a shell running the command) and prints its window id.
 self=$0
 while [ -L "$self" ]; do
@@ -23,11 +23,11 @@ done
 SOCK="$B/state/tmux.sock"
 t() { "$TMUX_BIN" -S "$SOCK" "$@"; }
 usage() {
-  echo "usage: band-new [-n title] [-t tag] [-g group] [-m model] [-C dir] [--no-attach] [-- command words...]" >&2
+  echo "usage: band-new [-n title] [-t tag] [-g group [--principal]] [-m model] [-C dir] [--no-attach] [-- command words...]" >&2
   exit 2
 }
 
-title=; tag=; group=; model=; dir=$PWD; attach=1; cmd=claude
+title=; tag=; group=; lead=; model=; dir=$PWD; attach=1; cmd=claude
 while [ $# -gt 0 ]; do
   case $1 in
     -n) [ $# -ge 2 ] || usage; title=$2; shift 2 ;;
@@ -35,6 +35,7 @@ while [ $# -gt 0 ]; do
     -g) [ $# -ge 2 ] || usage; group=$2; shift 2 ;;
     -m) [ $# -ge 2 ] || usage; model=$2; shift 2 ;;
     -C) [ $# -ge 2 ] || usage; dir=$2; shift 2 ;;
+    --principal) lead=1; shift ;;
     --no-attach) attach=0; shift ;;
     --) shift; cmd=$*; break ;;
     *) usage ;;
@@ -112,6 +113,7 @@ fail() {
 t set-option -w -t "$win" @band_since "$(date +%s)" || fail "could not stamp the window"
 if [ -n "$tag" ]; then t set-option -w -t "$win" @band_tag "$tag" || fail "could not set the tag"; fi
 if [ -n "$group" ]; then t set-option -w -t "$win" @band_group "$group" || fail "could not set the group"; fi
+if [ -n "$group" ] && [ -n "$lead" ]; then t set-option -w -t "$win" @band_principal 1 || fail "could not set the role"; fi
 if [ -n "$model" ]; then t set-option -w -t "$win" @band_model "$model" || fail "could not set the model"; fi
 if [ -n "$unnamed" ]; then t set-option -w -t "$win" @band_unnamed 1 || fail "could not mark the window"; fi
 if [ -n "$provider" ]; then t set-option -w -t "$win" @band_provider "$provider" || fail "could not set the provider"; fi

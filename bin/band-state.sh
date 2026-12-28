@@ -36,6 +36,20 @@ printf %s "$win" | grep -Eq "^@[0-9]+\$" || exit 0
 id=$(printf '%s' "$input" | sed -nE 's/.*"session_id" *: *"([0-9a-f-]{36})".*/\1/p' | head -n 1)
 owner=$(t show-options -wqv -t "$win" @band_session)
 [ -n "$owner" ] && [ -n "$id" ] && [ "$owner" != "$id" ] && exit 0
+# The sidebar restarted this session in its pane: the state is the new CLI's.
+if [ -z "$state" ]; then
+  held=$(t show-options -wqv -t "$win" @band_pid)
+  pid=$PPID; n=0
+  while [ "$n" -lt 4 ]; do
+    comm=$(ps -o comm= -p "$pid" 2>/dev/null) || { pid=; break; }
+    case "${comm##*/}" in
+      sh|bash|zsh|dash|-sh|-bash|-zsh) pid=$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ') ;;
+      *) break ;;
+    esac
+    n=$((n + 1))
+  done
+  [ -n "$held" ] && [ -n "$pid" ] && [ "$held" != "$pid" ] && exit 0
+fi
 cur=$(t show-options -wqv -t "$win" @band_state)
 [ "$cur" = seen ] && [ "$state" = done ] && state=seen
 if [ "$cur" != "$state" ]; then

@@ -32,14 +32,24 @@ if [ "$1" = --list ]; then
   exit 0
 fi
 q() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
+# Whether group $1 has a principal already.
+has_principal() {
+  "$TMUX_BIN" -S "$SOCK" list-windows -t =band -F '#{?#{==:#{@band_principal},1},1,0} #{@band_group}' 2>/dev/null | grep -Fqx -- "1 $1"
+}
 n=0
 for id in $lost; do
   printf %s "$id" | grep -Eq "$UUID" || continue
-  group=
-  { IFS= read -r cwd; IFS= read -r title; IFS= read -r tag; IFS= read -r cfg; IFS= read -r group; } < "$REC/$id"
+  group=; lead=
+  { IFS= read -r cwd; IFS= read -r title; IFS= read -r tag; IFS= read -r cfg; IFS= read -r group; IFS= read -r lead; } < "$REC/$id"
   cmd="claude --resume $id"
+  if [ "$lead" != 1 ] || [ -z "$group" ] || has_principal "$group"; then
+    lead=
+  elif grep -q 'band section' "${cfg:-$HOME/.claude}/skills/principal/SKILL.md" 2>/dev/null; then
+    # Its watch died with the old process: the prompt starts it again.
+    cmd="$cmd '/principal section'"
+  fi
   [ -n "$cfg" ] && cmd="CLAUDE_CONFIG_DIR=$(q "$cfg") $cmd"
-  "$B/bin/band-new" --no-attach -n "$title" ${tag:+-t "$tag"} ${group:+-g "$group"} -C "$cwd" -- "$cmd" >/dev/null && rm -f "$REC/$id"
+  "$B/bin/band-new" --no-attach -n "$title" ${tag:+-t "$tag"} ${group:+-g "$group"} ${lead:+--principal} -C "$cwd" -- "$cmd" >/dev/null && rm -f "$REC/$id"
   n=$((n + 1)); [ "$n" -ge 12 ] && break
 done
 [ "$1" = --no-attach ] || [ "$n" -eq 0 ] || "$B/bin/band-attach" --no-restore

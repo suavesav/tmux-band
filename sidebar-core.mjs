@@ -1,5 +1,11 @@
 // Pure layout, drawing and hit-testing for the band sidebar. No I/O.
 
+// One window per line, for parseWindows(). The name is last: it may hold a tab.
+export const LIST_FORMAT = [
+  '#{window_id}', '#{window_active}', '#{@band_state}', '#{@band_tag}', '#{@band_since}',
+  '#{@band_wait}', '#{@band_model}', '#{@band_repo}', '#{@band_pr}', '#{@band_provider}', '#{@band_group}', '#{@band_principal}', '#{window_name}',
+].join('\t');
+
 const ESC = '\x1b';
 const RESET = `${ESC}[0m`;
 // The active and held backgrounds, per theme.
@@ -18,6 +24,12 @@ const NEW_LINES = 2;
 const CLOSE_TEXT = ' ✕ ';
 const EXPAND_TEXT = '⤢ ';
 const CONFIRM_TEXT = ' Close?  yes   no';
+// The question on a free principal line, and its short form for a narrow list.
+const REOPEN_TEXT = ' Reopen, no flags?  yes   no';
+const REOPEN_SHORT = ' No flags?  yes   no';
+// The principal marks: free on the offer line, held on the line and in the table.
+const PRINCIPAL = { free: '♔', held: '♚' };
+const START_TEXT = ` ${PRINCIPAL.free} start principal`;
 const COLLAPSE_TEXT = '⤡ collapse ';
 const BADGE_MIN_ROOM = 12;
 const MAX_PRS = 3;
@@ -195,7 +207,8 @@ export function parseWindows(stdout) {
       pr: text(8),
       provider: Object.hasOwn(PROVIDER_MARKS, f[9] ?? '') ? f[9] : '',
       group: text(10),
-      name: f.slice(11).join(' ').replace(CONTROL, ''),
+      principal: f[11] === '1',
+      name: f.slice(12).join(' ').replace(CONTROL, ''),
     });
   }
   return rows;
@@ -299,46 +312,81 @@ export const headKey = (group) => `g:${group}`;
 const headItem = (group) => ({ kind: 'head', key: headKey(group), group });
 const isHead = (key) => String(key).startsWith('g:');
 
+// The sessions a group's principals are: each group's first flagged row.
+// A second flagged row in a group stays an ordinary row, so none disappears.
+export function principalsOf(rows) {
+  const out = new Map();
+  for (const r of rows) if (r.principal && r.group && !out.has(r.group)) out.set(r.group, r);
+  return out;
+}
+
+// Whether `row` can take the principal of `group`: a finished Claude session
+// (one that needs no close confirmation) when the group exists and has none.
+export function canLead(rows, row, group) {
+  return Boolean(row) && row.provider === 'claude' && !needsConfirm(row.state)
+    && rows.some((r) => r.group === group) && !principalsOf(rows).has(group);
+}
+
+// The tmux move that puts window `id` last among the windows of `group`, so
+// joining a group never pulls it up the list; null when `id` is already in it.
+export function lastInSection(rows, id, group) {
+  if (rows.find((r) => r.id === id)?.group === group) return null;
+  return moveArgs([...rows.filter((r) => r.group === group).map((r) => r.id), id], id);
+}
+
+// The session an item stands for: its row, or a head's principal.
+const sessionOf = (item) => (item.kind === 'row' ? item.row : item.principal) || null;
+
 // The list both views draw: ungrouped rows, then each group (in the order of
 // its first member) as a head and its rows. `order` is a drag's item keys; a
-// row there belongs to the nearest head above it.
-export function listItems({ rows, focus = null, order = null }) {
+// row there belongs to the nearest head above it. With `offer` (the list
+// shows principals) each group's head also carries `slot` and its `principal`
+// (or null), and that session has no row. With `zoomed` (the table) the
+// principal stays a row, first in its group and marked `lead`.
+export function listItems({ rows, focus = null, order = null, offer = false, zoomed = false }) {
   const on = focusOf(rows, focus);
+  const leads = offer || zoomed ? principalsOf(rows) : new Map();
+  const leading = (r) => leads.get(r.group) === r;
+  const onHead = (r) => !zoomed && leading(r);
+  const head = (group) => (offer && !zoomed ? { ...headItem(group), slot: true, principal: leads.get(group) || null } : headItem(group));
+  const item = (r, group) => (zoomed && leading(r) ? { ...rowItem(r, group), lead: true } : rowItem(r, group));
   if (!order) {
     const shown = on ? rows.filter((r) => r.group === on) : rows;
     const out = shown.filter((r) => !r.group).map((r) => rowItem(r, ''));
     for (const group of new Set(shown.map((r) => r.group).filter(Boolean))) {
-      out.push(headItem(group), ...shown.filter((r) => r.group === group).map((r) => rowItem(r, group)));
+      const members = shown.filter((r) => r.group === group && !onHead(r)).map((r) => item(r, group));
+      out.push(head(group), ...members.filter((i) => i.lead), ...members.filter((i) => !i.lead));
     }
     return out;
   }
-  const byId = new Map(rows.map((r) => [r.id, r]));
+  const byId = new Map(rows.filter((r) => !onHead(r)).map((r) => [r.id, r]));
   const out = [];
   let group = '';
   for (const key of order) {
     if (key.startsWith('g:')) {
       group = key.slice(2);
-      out.push(headItem(group));
+      out.push(head(group));
     } else if (byId.has(key)) {
-      out.push(rowItem(byId.get(key), group));
+      out.push(item(byId.get(key), group));
     }
   }
   const listed = new Set(order);
   for (const r of rows) {
     if (listed.has(r.id) || (on && r.group !== on)) continue;
     let at = out.findIndex((i) => i.kind === 'head' && (!r.group || i.group === r.group));
-    if (r.group && at < 0) at = out.push(headItem(r.group)) - 1;
+    if (r.group && at < 0) at = out.push(head(r.group)) - 1;
+    if (onHead(r)) continue;
     if (at < 0) at = out.length;
     else if (r.group) for (at++; at < out.length && out[at].kind === 'row'; at++);
-    out.splice(at, 0, rowItem(r, r.group));
+    out.splice(at, 0, item(r, r.group));
   }
   return out;
 }
 
 function waitingText(items, rows, focus) {
   const on = focusOf(rows, focus);
-  const input = (r) => r.state === 'input';
-  const waiting = items.filter((i) => i.kind === 'row' && input(i.row)).length;
+  const input = (r) => r?.state === 'input';
+  const waiting = items.filter((i) => input(sessionOf(i))).length;
   const elsewhere = on ? rows.filter((r) => r.group !== on && input(r)).length : 0;
   return { waiting, elsewhere: elsewhere ? `, ${elsewhere} elsewhere` : '' };
 }
@@ -371,7 +419,7 @@ function firstShown(items, lines, room, start, editing) {
   for (let used = 0; last > 0 && used + lines[last - 1] <= room; last--) used += lines[last - 1];
   if (start !== null && start !== undefined) return Math.max(0, Math.min(start, last));
   const head = editing === null ? -1 : items.findIndex((i) => i.kind === 'head' && i.group === editing);
-  const target = head >= 0 ? head : items.findIndex((i) => i.kind === 'row' && i.row.active);
+  const target = head >= 0 ? head : items.findIndex((i) => sessionOf(i)?.active);
   if (target < 0) return 0;
   let first = target + 1;
   for (let used = 0; first > 0 && used + lines[first - 1] <= room; first--) used += lines[first - 1];
@@ -381,7 +429,7 @@ function firstShown(items, lines, room, start, editing) {
 // The items shown, each with `at`, the 1-based line it starts on, and `lines`.
 // The head being renamed is shown whatever the start.
 function place(items, { height, start, zoomed, editing = null }) {
-  const lines = items.map((i) => (zoomed ? 1 : i.kind === 'head' ? HEAD_LINES : ROW_LINES));
+  const lines = items.map((i) => (zoomed ? 1 : i.kind === 'head' ? HEAD_LINES + (i.slot ? 1 : 0) : ROW_LINES));
   const top = zoomed ? TABLE_HEADER_LINES : HEADER_LINES;
   const room = Math.max(0, height - top - (zoomed ? 0 : NEW_LINES + BOX_LINES + FOOTER_LINES));
   const out = [];
@@ -400,16 +448,16 @@ function place(items, { height, start, zoomed, editing = null }) {
 // ---- normal view ----
 
 // listItems() entries plus `top`, the 1-based line of the item's spacer.
-export function layout({ rows, height, start = null, focus = null, order = null }) {
-  return place(listItems({ rows, focus, order }), { height, start, zoomed: false })
+export function layout({ rows, height, start = null, focus = null, order = null, offer = false }) {
+  return place(listItems({ rows, focus, order, offer }), { height, start, zoomed: false })
     .map(({ at, lines, ...item }) => ({ ...item, top: at }));
 }
 
 const newLineOf = (shown) => HEADER_LINES + shown.reduce((n, s) => n + s.lines, 0) + NEW_LINES;
 
 // The 1-based line of `+ new session`; the new group box is the lines under it.
-export function newLine({ rows, height, start = null, focus = null, order = null }) {
-  return newLineOf(place(listItems({ rows, focus, order }), { height, start, zoomed: false }));
+export function newLine({ rows, height, start = null, focus = null, order = null, offer = false }) {
+  return newLineOf(place(listItems({ rows, focus, order, offer }), { height, start, zoomed: false }));
 }
 
 // Sessions (not heads) listed above and below the items shown.
@@ -417,7 +465,7 @@ function hiddenRows(items, shown) {
   if (!shown.length) return { above: 0, below: 0 };
   const first = items.findIndex((i) => i.key === shown[0].key);
   const last = items.findIndex((i) => i.key === shown.at(-1).key);
-  const count = (list) => list.filter((i) => i.kind === 'row').length;
+  const count = (list) => list.filter(sessionOf).length;
   return { above: count(items.slice(0, first)), below: count(items.slice(last + 1)) };
 }
 
@@ -426,8 +474,8 @@ const moreText = (n, up) => ` ${up ? '↑' : '↓'} ${n} more`;
 // The key of the first item shown after scrolling `delta` items from
 // `start`, clamped at the first item and where the last item is in view;
 // null when nothing is shown.
-export function scrollBy({ rows, height, zoomed = false, focus = null, start = null, delta }) {
-  const items = listItems({ rows, focus });
+export function scrollBy({ rows, height, zoomed = false, focus = null, start = null, delta, offer = false }) {
+  const items = listItems({ rows, focus, offer, zoomed });
   const shown = place(items, { height, start, zoomed });
   if (!shown.length) return null;
   const first = items.findIndex((i) => i.key === shown[0].key);
@@ -437,13 +485,13 @@ export function scrollBy({ rows, height, zoomed = false, focus = null, start = n
 
 // The start for a scroll held as the key of its first item; null (follow
 // the active row) when there is no scroll or the item is gone.
-export function startOf({ rows, focus = null, key }) {
+export function startOf({ rows, focus = null, key, offer = false, zoomed = false }) {
   if (key === null || key === undefined) return null;
-  const at = listItems({ rows, focus }).findIndex((i) => i.key === key);
+  const at = listItems({ rows, focus, offer, zoomed }).findIndex((i) => i.key === key);
   return at < 0 ? null : at;
 }
 
-const dropTone = (text, drop, light = false) => (drop === 'new' ? `${dragBg(light)}${fg(FOCUS_COLOR, text)}${RESET}` : fg(DIM, text));
+const dropTone = (text, over, light = false) => (over ? `${dragBg(light)}${fg(FOCUS_COLOR, text)}${RESET}` : fg(DIM, text));
 
 const heldHead = (line, held, light = false) => (held ? `${dragBg(light)}${line}${RESET}` : line);
 
@@ -480,11 +528,38 @@ function newGroupBox(width, drop, light = false) {
   if (inner < BOX_TEXT.length) return Array.from({ length: BOX_LINES }, () => fit('', width));
   const left = Math.floor((inner - BOX_TEXT.length) / 2);
   const label = ' '.repeat(left) + BOX_TEXT + ' '.repeat(inner - BOX_TEXT.length - left);
-  return [`┌${'┄'.repeat(inner)}┐`, `┆${label}┆`, `└${'┄'.repeat(inner)}┘`].map((l) => dropTone(` ${l} `, drop, light));
+  return [`┌${'┄'.repeat(inner)}┐`, `┆${label}┆`, `└${'┄'.repeat(inner)}┘`].map((l) => dropTone(` ${l} `, drop === 'new', light));
 }
 
-export function render({ rows, width, height, confirm = null, now = 0, dragging = null, start = null, order = null, drop = null, focus = null, edit = null, light = false }) {
-  const items = listItems({ rows, focus, order });
+// The drop value while a row is over group `group`'s principal line.
+const slotDrop = (group) => `p:${group}`;
+const reopenText = (width) => (width < textWidth(REOPEN_TEXT) ? REOPEN_SHORT : REOPEN_TEXT);
+
+// The third line under a group's title: the principal's state with a close
+// mark, or the offer to start one. While `asking` names the group it holds the
+// reopen question, and while `note` does it holds the refusal text; `drop`
+// lights the offer while a row is over it. hit() reads this line through slotHit().
+function slotLine({ group, principal: row }, { width, confirm, asking, note, drop, now, light }) {
+  const plain = (s) => fit(s, width);
+  if (!row) {
+    if (asking === group) return plain(reopenText(width));
+    if (note?.group === group) return fg(DIM, plain(` ${note.text}`));
+    return dropTone(plain(START_TEXT), drop === slotDrop(group), light);
+  }
+  const bg = row.active ? activeBg(light) : '';
+  if (confirm === row.id) return bg + plain(CONFIRM_TEXT) + RESET;
+  if (width <= CLOSE_TEXT.length + 3) return plain('');
+  const { mark, color, label } = look(row.state);
+  const room = width - CLOSE_TEXT.length;
+  const badge = ` ${PRINCIPAL.held} `;
+  const lead = `${badge}principal `;
+  const long = `${lead}${mark} ${stateText(row, now)}`;
+  const text = fit(textWidth(long) <= room ? long : `${lead}${mark} ${label}`, room);
+  return `${bg}${fg(HEAD_COLOR, text.slice(0, badge.length))}${bold(text.slice(badge.length, lead.length))}${fg(color, text.slice(lead.length))}${fg(DIM, CLOSE_TEXT)}${RESET}`;
+}
+
+export function render({ rows, width, height, confirm = null, now = 0, dragging = null, start = null, order = null, drop = null, focus = null, edit = null, light = false, offer = false, asking = null, note = null }) {
+  const items = listItems({ rows, focus, order, offer });
   const on = focusOf(rows, focus);
   const lines = [];
   lines.push(width > 7 ? bold(fit(' band', width - 2)) + fg(DIM, EXPAND_TEXT) : bold(fit(' band', width)));
@@ -498,6 +573,7 @@ export function render({ rows, width, height, confirm = null, now = 0, dragging 
   for (const [i, item] of shown.entries()) {
     if (item.kind === 'head') {
       lines.push(spacer(i), heldHead(headLine(item.group, width, on === item.group, edit?.group === item.group ? edit.text : null), dragging === item.key, light));
+      if (item.slot) lines.push(slotLine(item, { width, confirm, asking, note, drop, now, light }));
       continue;
     }
     const { row } = item;
@@ -544,23 +620,41 @@ function confirmHit(x, id) {
   return { kind: 'none', id: null };
 }
 
+// A click on a group's principal line: the principal's close mark or confirm
+// answer, else its row; on a free line the reopen answers, nothing while a
+// refusal is shown, else the offer's label starts one.
+function slotHit({ group, principal }, { x, width, confirm, asking, note }) {
+  if (principal) {
+    if (confirm === principal.id) return confirmHit(x, principal.id);
+    return { kind: x > width - CLOSE_TEXT.length ? 'close' : 'principal', id: principal.id };
+  }
+  if (asking === group) {
+    const text = reopenText(width);
+    const on = (word) => x >= text.lastIndexOf(word) + 1 && x <= text.lastIndexOf(word) + word.length;
+    return { kind: on('yes') ? 'reopen' : on('no') ? 'stay' : 'none', id: null, group };
+  }
+  if (note?.group === group) return { kind: 'none', id: null };
+  return x <= textWidth(START_TEXT) ? { kind: 'start', id: null, group } : { kind: 'none', id: null };
+}
+
 // `start` is the one the view was drawn with, so a click hits what is shown.
-export function hit({ x, y, rows, width, height, confirm = null, focus = null, light = false, start = null }) {
+export function hit({ x, y, rows, width, height, confirm = null, focus = null, light = false, start = null, offer = false, asking = null, note = null }) {
   if (y === 1 && height > FOOTER_LINES && x > width - 3) return { kind: 'expand', id: null };
   const button = themeButton(light).label.length;
   if (y === height && width >= button + 1) return { kind: x >= 2 && x <= button + 1 ? 'theme' : 'none', id: null };
-  const items = listItems({ rows, focus });
+  const items = listItems({ rows, focus, offer });
   const shown = place(items, { height, start, zoomed: false });
   const { above, below } = hiddenRows(items, shown);
   const added = newLineOf(shown);
   if (y === added && x <= textWidth(NEW_TEXT)) return { kind: 'new', id: null };
   if (below && y === added - 1 && x <= textWidth(moreText(below, false))) return { kind: 'scroll', id: null, delta: 1 };
   if (above && y === shown[0].at && x <= textWidth(moreText(above, true))) return { kind: 'scroll', id: null, delta: -1 };
-  for (const item of layout({ rows, height, start, focus })) {
+  for (const item of layout({ rows, height, start, focus, offer })) {
     const { top } = item;
     if (item.kind === 'head') {
       if (y === top + 1) return headHit(item.group, x, width);
       if (y === top) return { kind: 'none', id: null };
+      if (item.slot && y === top + 2) return slotHit(item, { x, width, confirm, asking, note });
       continue;
     }
     if (y < top || y >= top + ROW_LINES) continue;
@@ -577,7 +671,7 @@ export function hit({ x, y, rows, width, height, confirm = null, focus = null, l
 
 // listItems() entries plus `y`, the 1-based line of the item.
 export function tableLayout({ rows, height, start = null, focus = null, order = null }) {
-  return place(listItems({ rows, focus, order }), { height, start, zoomed: true })
+  return place(listItems({ rows, focus, order, zoomed: true }), { height, start, zoomed: true })
     .map(({ at, lines, ...item }) => ({ ...item, y: at }));
 }
 
@@ -590,7 +684,7 @@ function tableColumns(width) {
   return cols;
 }
 
-function tableCell(col, row, now, held, light) {
+function tableCell(col, row, now, held, light, lead = false) {
   const { mark, color } = look(row.state);
   const w = col.width;
   switch (col.key) {
@@ -602,7 +696,7 @@ function tableCell(col, row, now, held, light) {
         providerTone(row, text.slice(at, cut), light) + fg(color, text.slice(cut)) + ' ';
     }
     case 'session': {
-      const name = fit(row.name, w - 1);
+      const name = fit(`${lead ? `${PRINCIPAL.held} ` : ''}${row.name}`, w - 1);
       return (row.active ? bold(name) : name) + ' ';
     }
     case 'repo': return fit(row.repo, w - 1) + ' ';
@@ -618,14 +712,14 @@ function tableCell(col, row, now, held, light) {
 export function renderTable({ rows, width, height, confirm = null, now = 0, dragging = null, start = null, order = null, drop = null, focus = null, edit = null, light = false }) {
   const cols = tableColumns(width);
   const sum = cols.reduce((n, c) => n + c.width, 0);
-  const items = listItems({ rows, focus, order });
+  const items = listItems({ rows, focus, order, zoomed: true });
   const on = focusOf(rows, focus);
   const count = items.filter((i) => i.kind === 'row').length;
   const { waiting, elsewhere } = waitingText(items, rows, focus);
   const summary = ` band   ${count} session${count === 1 ? '' : 's'}, ${waiting} need${waiting === 1 ? 's' : ''} input${elsewhere}`;
   const lines = [];
   lines.push(width > 17 ? bold(fit(summary, width - 11)) + fg(DIM, COLLAPSE_TEXT) : bold(fit(summary, width)));
-  lines.push(dropTone(fit(TABLE_BOX_TEXT, width), drop, light));
+  lines.push(dropTone(fit(TABLE_BOX_TEXT, width), drop === 'new', light));
   lines.push(fg(DIM, fit(' ' + cols.map((c) => fit(c.title, c.width)).join(''), width)));
   for (const item of place(items, { height, start, zoomed: true, editing: edit?.group ?? null })) {
     if (item.kind === 'head') {
@@ -640,7 +734,7 @@ export function renderTable({ rows, width, height, confirm = null, now = 0, drag
       continue;
     }
     const fill = ' '.repeat(Math.max(0, width - (1 + sum) - 3));
-    lines.push(`${bg} ${cols.map((c) => tableCell(c, row, now, held, light)).join('')}${fill}${fg(DIM, CLOSE_TEXT)}${RESET}`);
+    lines.push(`${bg} ${cols.map((c) => tableCell(c, row, now, held, light, item.lead)).join('')}${fill}${fg(DIM, CLOSE_TEXT)}${RESET}`);
   }
   return lines.slice(0, Math.max(0, height)).join('\n');
 }
@@ -653,7 +747,7 @@ export function hitTable({ x, y, rows, width, height, confirm = null, focus = nu
   const id = at.row.id;
   if (confirm !== null && confirm === id) return confirmHit(x, id);
   if (x > width - 3) return { kind: 'close', id };
-  return { kind: 'select', id };
+  return { kind: at.lead ? 'principal' : 'select', id };
 }
 
 // ---- dragging a row to reorder ----
@@ -726,32 +820,52 @@ export function sectionMoves(rows, names, group) {
 }
 
 // A press on row `id`, or on a head (`id` its headKey), at line y. { id,
-// order, start, drop, y, at, last, engaged, moved }: `order` is the item keys
-// listed at the press, `start` the first item shown, held for the whole drag,
-// `drop` 'new' while a row is over the new group box. `start` is the one the
-// view was drawn with.
-export function dragBegin({ id, y, rows, height, zoomed = false, now, focus = null, start = null }) {
-  const items = listItems({ rows, focus });
-  const first = spans(items, { height, start, zoomed })[0];
+// order, start, drop, y, at, last, engaged, moved, offer, zoomed, home }:
+// `order` is the item keys listed at the press, `start` the first item shown,
+// held for the whole drag, `drop` 'new' while a row is over the new group box
+// and `p:<group>` while it is over a free principal line. `home` is the held
+// item's lines, the `start` and the `order` at the press: a drag that returns
+// to those lines gets that order back. `start` is the one the view was drawn with.
+export function dragBegin({ id, y, rows, height, zoomed = false, now, focus = null, start = null, offer = false }) {
+  const items = listItems({ rows, focus, offer, zoomed });
+  const shown = spans(items, { height, start, zoomed });
+  const top = shown.length ? items.findIndex((i) => i.key === shown[0].key) : 0;
+  const order = items.map((i) => i.key);
   return {
-    id, y, at: now, last: now, engaged: false, moved: false, drop: null,
-    order: items.map((i) => i.key),
-    start: first ? items.findIndex((i) => i.key === first.key) : 0,
+    id, y, at: now, last: now, engaged: false, moved: false, drop: null, offer, zoomed,
+    order,
+    start: top,
+    home: { ...shown.find((s) => s.key === id), start: top, order },
   };
 }
 
+// The group whose free principal line is at line y in the view of `items`.
+function slotUnder(items, { height, start, y }) {
+  return place(items, { height, start, zoomed: false }).find((i) => i.slot && y === i.at + HEAD_LINES)?.group ?? null;
+}
+
 export function dragMove(drag, { y, rows, height, zoomed = false, now, focus = null }) {
+  const { offer } = drag;
   const next = { ...drag, last: now };
   if (!next.engaged) {
     const dy = Math.abs(y - drag.y);
     if (dy < 1 || (dy < 2 && now - drag.at < DRAG_SLIP_MS)) return next;
     next.engaged = true;
   }
-  const items = listItems({ rows, focus, order: next.order });
+  if (next.start === next.home.start && y >= next.home.from && y <= next.home.to) {
+    next.order = next.home.order;
+    next.drop = null;
+    // The table's last line is also where it scrolls down from.
+    if (!zoomed || y < height) return next;
+  }
+  const items = listItems({ rows, focus, order: next.order, offer, zoomed });
   let shown = spans(items, { height, start: next.start, zoomed });
   const box = !isHead(next.id) && (zoomed ? y === 2 : y > newLineOf(place(items, { height, start: next.start, zoomed: false })));
-  next.drop = box ? 'new' : null;
-  if (box || !shown.length) return next;
+  const slot = box || zoomed || isHead(next.id) ? null : slotUnder(items, { height, start: next.start, y });
+  const held = rows.find((r) => r.id === next.id);
+  const leads = (group) => canLead(rows, held, group);
+  next.drop = box ? 'new' : slot !== null && leads(slot) ? slotDrop(slot) : null;
+  if (next.drop || !shown.length) return next;
   next.start = items.findIndex((i) => i.key === shown[0].key);
   // The first and last items shown are the scroll zones: the table's last
   // line is the pane's last line, so there is nothing below it to reach.
@@ -761,12 +875,17 @@ export function dragMove(drag, { y, rows, height, zoomed = false, now, focus = n
   const over = (shown.filter((s) => y >= s.from).at(-1) || shown[0]).key;
   if (over === next.id) return next;
   if (!isHead(next.id)) {
-    next.order = moveId(items.map((i) => i.key), next.id, over);
+    const keys = items.map((i) => i.key);
+    const ahead = items[keys.indexOf(over)];
+    // Passing down over a head whose line would take the row stops there, so
+    // the row does not join the group before the line is reached.
+    if (ahead.slot && ahead.group !== held?.group && keys.indexOf(next.id) < keys.indexOf(over) && leads(ahead.group)) return next;
+    next.order = moveId(keys, next.id, over);
     next.moved = true;
     return next;
   }
   const order = moveSection(items, next.id, over);
-  if (order.join('\n') !== next.order.join('\n') && settles(order, next.id, y, { rows, focus, height, start: next.start, zoomed })) {
+  if (order.join('\n') !== next.order.join('\n') && settles(order, next.id, y, { rows, focus, height, start: next.start, zoomed, offer })) {
     next.order = order;
     next.moved = true;
   }
@@ -775,8 +894,8 @@ export function dragMove(drag, { y, rows, height, zoomed = false, now, focus = n
 
 // Whether line y, in the view of `order`, is on the held section, an
 // ungrouped row or below the list.
-function settles(order, head, y, { rows, focus, height, start, zoomed }) {
-  const items = listItems({ rows, focus, order });
+function settles(order, head, y, { rows, focus, height, start, zoomed, offer }) {
+  const items = listItems({ rows, focus, order, offer, zoomed });
   const under = spans(items, { height, start, zoomed }).filter((s) => y >= s.from).at(-1);
   if (!under || y > under.to) return true;
   const group = items.find((i) => i.key === under.key).group;
@@ -784,37 +903,45 @@ function settles(order, head, y, { rows, focus, height, start, zoomed }) {
 }
 
 // What a release does: { kind: 'select', id } for a row that never moved,
-// { kind: 'rename', group } for a head whose order never changed, { kind: 'move',
-// id, args, moves, group, created }, else { kind: 'none' }. `group`
+// { kind: 'rename', group } for a head whose order never changed, { kind: 'promote',
+// id, group } for a row released on a free principal line it can take,
+// { kind: 'move', id, args, moves, group, created }, else { kind: 'none' }. `group`
 // is null when it stays. A section lists its rows in tmux's order, so `args`
 // names a neighbour from the row's own section, and is null when tmux
 // already has the section in the previewed order.
 export function dragEnd(drag, rows, focus = null) {
+  const { offer = false, zoomed = false } = drag || {};
   if (drag && isHead(drag.id)) {
     const group = drag.id.slice(2);
     if (!rows.some((r) => r.group === group)) return { kind: 'none' };
     if (!drag.moved) return { kind: 'rename', group };
-    const names = listItems({ rows, focus, order: drag.order }).filter((i) => i.kind === 'head').map((i) => i.group);
+    const names = listItems({ rows, focus, order: drag.order, offer, zoomed }).filter((i) => i.kind === 'head').map((i) => i.group);
     const moves = sectionMoves(rows, names, group);
     return moves.length ? { kind: 'move', id: drag.id, args: null, moves, group: null, created: false } : { kind: 'none' };
   }
   const row = drag && rows.find((r) => r.id === drag.id);
   if (!row) return { kind: 'none' };
   const ids = rows.map((r) => r.id);
+  if (drag.engaged && drag.drop?.startsWith('p:')) {
+    const group = drag.drop.slice(2);
+    return canLead(rows, row, group) ? { kind: 'promote', id: row.id, group } : { kind: 'none' };
+  }
   if (drag.engaged && drag.drop === 'new') {
     const args = ids.at(-1) === row.id ? null : moveArgs(ids.filter((v) => v !== row.id).concat(row.id), row.id);
     return { kind: 'move', id: row.id, args, group: newGroupName(rows), created: true };
   }
   if (!drag.moved) return { kind: 'select', id: row.id };
-  const items = listItems({ rows, focus, order: drag.order });
+  const items = listItems({ rows, focus, order: drag.order, offer, zoomed });
   const to = items.find((i) => i.key === row.id).group;
   const section = items
-    .filter((i) => i.kind === 'row' && i.group === to && (i.key === row.id || i.row.group === to))
+    .filter((i) => i.kind === 'row' && !i.lead && i.group === to && (i.key === row.id || i.row.group === to))
     .map((i) => i.key);
   const listed = new Set(section);
   const already = ids.filter((v) => listed.has(v)).every((v, i) => v === section[i]);
-  const args = already ? null : moveArgs(section, row.id);
   const group = to === row.group ? null : to;
+  // Joining a group that lists only this row (its principal has no row) goes
+  // last in the group, not by the row's place in the list.
+  const args = group && section.length === 1 ? lastInSection(rows, row.id, group) : already ? null : moveArgs(section, row.id);
   if (!args && group === null) return { kind: 'none' };
   return { kind: 'move', id: row.id, args, group, created: false };
 }
@@ -830,6 +957,8 @@ export function releaseCmds(end, { rows, focus = null }) {
   const group = typeof end.group === 'string' ? groupName(end.group) : null;
   if (group) cmds.push(['set-option', '-w', '-t', end.id, '@band_group', group]);
   else if (group === '') cmds.push(['set-option', '-wu', '-t', end.id, '@band_group']);
+  // A principal that changes section is no longer its old group's principal.
+  if (group !== null && rows.find((r) => r.id === end.id)?.principal) cmds.push(['set-option', '-wu', '-t', end.id, '@band_principal']);
   const moves = end.moves?.length ? end.moves : end.args ? [end.args] : [];
   if (moves.length) {
     const active = rows.find((r) => r.active)?.id;
