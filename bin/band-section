@@ -1,0 +1,22 @@
+#!/bin/sh
+# band-section [--watch | --help]   Lists the other windows in this window's section; --watch prints one line per event.
+self=$0
+while [ -L "$self" ]; do
+  link=$(readlink "$self") || exit 1
+  case $link in /*) self=$link ;; *) self=$(dirname "$self")/$link ;; esac
+done
+B=$(CDPATH= cd "$(dirname "$self")/.." 2>/dev/null && pwd) || exit 1
+TMUX_BIN=
+for p in /opt/homebrew/bin/tmux /usr/local/bin/tmux /usr/bin/tmux; do
+  [ -x "$p" ] && { TMUX_BIN=$p; break; }
+done
+[ -n "$TMUX_BIN" ] || TMUX_BIN=$(command -v tmux 2>/dev/null)
+[ -n "$TMUX_BIN" ] || { echo "band-section: tmux not found" >&2; exit 1; }
+NODE_BIN=
+for p in /opt/homebrew/bin/node /usr/local/bin/node /usr/bin/node "$(command -v node 2>/dev/null)"; do
+  [ -n "$p" ] && [ -x "$p" ] || continue
+  "$p" -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 18 ? 0 : 1)' 2>/dev/null || continue
+  NODE_BIN=$p; break
+done
+[ -n "$NODE_BIN" ] || { echo "band-section: node 18 or newer not found" >&2; exit 1; }
+exec "$NODE_BIN" "$B/section.mjs" "$TMUX_BIN" "$@"

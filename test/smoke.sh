@@ -6,6 +6,8 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 TMP=$(mktemp -d)
 export HOME=$TMP/home BAND_HOME=$TMP/band BAND_NO_SETTINGS=1 SHELL=/bin/sh
 export BAND_OSASCRIPT=/usr/bin/true
+# The installer also works on the account named here, which is a real one.
+unset CLAUDE_CONFIG_DIR TMUX TMUX_PANE
 mkdir -p "$HOME" "$TMP/work"
 fails=0
 ok() { echo "ok   $1"; }
@@ -61,6 +63,8 @@ check "a hook marks the window as Claude's" '[ "$(t show-options -wqv -t "$win" 
 coded=$("$band" new --no-attach -C "$TMP/work" -- codex)
 check "band new marks a codex window" '[ "$(t show-options -wqv -t "$coded" @band_provider)" = codex ]'
 mkdir -p "$TMP/bin" && cp "$(command -v node)" "$TMP/bin/opencode"
+# A node built with a shared libnode looks for it in ../lib.
+ln -s "$(dirname "$(node -p process.execPath)")/../lib" "$TMP/lib"
 t send-keys -t "$plain.1" -l "'$TMP/bin/opencode' -e 'setTimeout(() => {}, 30000)'"
 t send-keys -t "$plain.1" Enter
 sleep 7
@@ -87,7 +91,7 @@ if (mode === 'heads') {
 }
 EOF
 tab=$(printf '\t')
-fmt="#{window_id}${tab}#{window_active}${tab}${tab}${tab}${tab}${tab}${tab}${tab}${tab}${tab}#{@band_group}${tab}#{window_name}"
+fmt="#{window_id}${tab}#{window_active}${tab}${tab}${tab}${tab}${tab}${tab}${tab}${tab}${tab}#{@band_group}${tab}#{@band_principal}${tab}#{window_name}"
 for spec in u1: w1:web u2: a1:api w2:web d1:db; do
   g=${spec#*:}
   w=$(t new-window -d -P -F '#{window_id}' -t "=band:" -n "${spec%%:*}")
@@ -110,8 +114,122 @@ check "a group moves last" '[ "$(heads)" = "web,db,api" ]'
 regroup api api web db
 check "the last group moves first" '[ "$(heads)" = "api,web,db" ]'
 
+# A group's principal, on a new server, with a stand-in for claude that runs
+# band's hooks as Claude Code does and logs how it was started.
+t kill-server
+sleep 1
+rm -rf "$B/state/sessions"
+log=$TMP/claude.log
+cat > "$TMP/bin/claude" <<EOF
+#!$(command -v node)
+const { spawnSync } = require('node:child_process');
+const args = process.argv.slice(2);
+const id = args.includes('--resume') ? args[args.indexOf('--resume') + 1] : require('node:crypto').randomUUID();
+const hook = (command) => spawnSync('/bin/sh', ['-c', "'$B/bin/'" + command], { input: JSON.stringify({ session_id: id, transcript_path: '', cwd: process.cwd() }) });
+const log = (entry) => require('node:fs').appendFileSync('$log', JSON.stringify(entry) + '\\n');
+// Its SessionEnd hooks run after a CLI that reopened its session has started, or after 6 s.
+let ending = 0;
+const reopened = () => require('node:fs').readFileSync('$log', 'utf8').includes('"--resume","' + id + '"');
+const end = () => {
+  if (ending) return;
+  ending = Date.now();
+  setInterval(() => {
+    if (!reopened() && Date.now() - ending < 6000) return;
+    log({ ended: process.pid });
+    hook('band-state.sh clear');
+    hook('band-record.sh end');
+    process.exit(0);
+  }, 200);
+};
+process.on('SIGHUP', end);
+process.on('SIGTERM', end);
+hook('band-record.sh start');
+const section = args.at(-1) === '/principal section' ? spawnSync('$band', ['section'], { encoding: 'utf8' }).stdout : '';
+hook('band-state.sh working');
+hook('band-state.sh done');
+log({ id, args, cwd: process.cwd(), section });
+setInterval(() => {}, 1000);
+EOF
+chmod +x "$TMP/bin/claude"
+: > "$log"
+# A login shell may put the system folders first.
+printf 'PATH="%s:%s:$PATH"\n' "$TMP/bin" "$(dirname "$(command -v node)")" > "$HOME/.profile"
+export PATH="$TMP/bin:$PATH"
+
+# later <what> <condition>: waits up to 12 s for it.
+later() {
+  local i
+  for i in $(seq 48); do eval "$2" && { ok "$1"; return; }; sleep 0.25; done
+  bad "$1"
+}
+opt() { t show-options -wqv -t "$1" "$2"; }
+shows() { t capture-pane -p -t "$1.0" | grep -q "$2"; }
+at() { t capture-pane -p -t "$1.0" | grep -n "$2" | head -1 | cut -d: -f1; }
+click() { t send-keys -t "$1.0" -l "$(printf '\033[<0;%s;%sM\033[<0;%s;%sm' "$2" "$3" "$2" "$3")"; }
+drop() { t send-keys -t "$1.0" -l "$(printf '\033[<0;5;%sM\033[<32;5;%sM\033[<0;5;%sm' "$2" "$3" "$3")"; }
+flagged() { t list-windows -t "=band" -F '#{@band_principal}|#{window_id}|#{@band_group}' | sed -n 's/^1|\(@[0-9]*\)|app$/\1/p'; }
+settled() { opt "$1" @band_state | grep -Eqx 'done|seen'; }
+started() { grep -qF "\"args\":[$1]" "$log"; }
+
+work=$("$band" new --no-attach -n worker -g app -C "$TMP/work" -- 'command -v claude > "$HOME/which"; [ "$(cat "$HOME/which")" = '"'$TMP/bin/claude'"' ] && claude')
+sleep 2
+# The real CLI must never start here.
+if [ "$(cat "$HOME/which" 2>/dev/null)" != "$TMP/bin/claude" ]; then
+  bad "the stand-in for claude is first on the PATH"
+else
+later "a session's hooks record it" 'settled "$work"'
+wid=$(opt "$work" @band_session)
+check "the hooks note its account and folder" '[ "$(opt "$work" @band_config)" = default ] && [ "$(cd "$(opt "$work" @band_folder)" && pwd -P)" = "$(cd "$TMP/work" && pwd -P)" ]'
+check "with no skill the group has no principal line" 'shows "$work" worker && ! shows "$work" "start principal"'
+"$band" principal install >/dev/null
+later "the skill puts the line under the group's title" 'shows "$work" "start principal"'
+
+click "$work" 5 "$(at "$work" "start principal")"
+later "a click on it opens the principal's window" '[ -n "$(flagged)" ]'
+lead=$(flagged)
+later "it starts claude with the role" 'started "\"--name\",\"app principal\",\"/principal section\""'
+check "it starts in the group's folder" 'grep "app principal" "$log" | grep -qF "\"cwd\":\"$(cd "$TMP/work" && pwd -P)\""'
+check "band section lists the group from inside it" 'grep "app principal" "$log" | grep -F "section: app" | grep -qF "$work  claude"'
+later "the line shows the principal" 'shows "$work" " principal " && ! shows "$work" "start principal"'
+later "its record carries the role" '[ "$(sed -n 6p "$B/state/sessions/$(opt "$lead" @band_session)")" = 1 ]'
+check "the other session's record does not" '[ -z "$(sed -n 6p "$B/state/sessions/$wid")" ]'
+# A close mark asks first until the sidebar has drawn the session as done.
+later "the line shows it is done" 'shows "$work" " principal ✓"'
+click "$work" 29 "$(at "$work" " principal ")"
+later "its close mark closes it and frees the line" '[ -z "$(flagged)" ] && shows "$work" "start principal"'
+
+loose=$("$band" new --no-attach -n loose -C "$TMP/work" -- 'claude --permission-mode plan')
+later "a session outside the group runs" 'settled "$loose"'
+lid=$(opt "$loose" @band_session)
+pid=$(opt "$loose" @band_pid)
+# In front of the group, so that joining it takes a move.
+t move-window -d -b -s "$loose" -t "$work"
+t select-window -t "$work"
+later "the list shows it, done" 'shows "$work" "✓ loose" && shows "$work" "start principal"'
+drop "$work" "$(at "$work" loose)" "$(at "$work" "start principal")"
+later "a drop on the line asks" 'shows "$work" "Reopen, no flags?"'
+check "asking restarts nothing" 'kill -0 "$pid" && [ "$(opt "$loose" @band_pid)" = "$pid" ] && [ -z "$(opt "$loose" @band_group)" ]'
+click "$work" 22 "$(at "$work" "Reopen, no flags?")"
+later "a yes reopens the same conversation with the role" 'started "\"--resume\",\"$lid\",\"/principal section\""'
+later "its window is the group's principal, after the other session" '[ "$(flagged)" = "$loose" ] && [ "$(t list-windows -t "=band" -F "#{window_id}" | tr "\n" " ")" = "$work $loose " ]'
+later "the old CLI is gone and the new one is recorded" '! kill -0 "$pid" 2>/dev/null && settled "$loose" && [ -n "$(opt "$loose" @band_pid)" ] && [ "$(opt "$loose" @band_pid)" != "$pid" ]'
+line_of() { grep -nF "$1" "$log" | tail -1 | cut -d: -f1; }
+check "the old CLI's end hooks ran after the new one had started" '[ "$(line_of "{\"ended\":$pid}")" -gt "$(line_of "\"--resume\",\"$lid\"")" ]'
+check "they left the state and the record, which has the role" 'settled "$loose" && [ "$(sed -n 5p "$B/state/sessions/$lid")" = app ] && [ "$(sed -n 6p "$B/state/sessions/$lid")" = 1 ]'
+
+t kill-server
+sleep 7
+check "the records outlive the server" '[ "$("$band" restore --list | wc -l | tr -d " ")" = 2 ]'
+: > "$log"
+"$band" restore --no-attach
+later "a restore reopens the principal with its prompt" 'started "\"--resume\",\"$lid\",\"/principal section\""'
+later "and the other session without it" 'started "\"--resume\",\"$wid\""'
+check "one window has the role" '[ "$(flagged | wc -l | tr -d " ")" = 1 ] && [ "$(t display-message -p -t "$(flagged)" "#{window_name}")" = loose ]'
+fi
+
 bash "$B/install.sh" --uninstall >/dev/null
 check "uninstall removes the link" '[ ! -e "$band" ]'
+check "uninstall removes the skill" '[ ! -L "$HOME/.claude/skills/principal" ]'
 
 [ "$fails" -eq 0 ] && echo "smoke: all passed" || echo "smoke: $fails failed"
 exit "$fails"

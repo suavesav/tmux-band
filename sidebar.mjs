@@ -4,10 +4,15 @@ import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  parseWindows, render, renderTable, hit, hitTable, needsConfirm, dragBegin, dragMove, dragEnd, dragView, dragExpired,
+  LIST_FORMAT, parseWindows, render, renderTable, hit, hitTable, needsConfirm, dragBegin, dragMove, dragEnd, dragView, dragExpired,
   repoLabel, optionValue, prValue, widthStep, parseWidth, WIDTH_DEFAULT, entryName, paneProvider, providerCmd,
   groupName, headKey, chain, releaseCmds, renameCmds, editInput, themeCmds, parseTheme, scrollBy, startOf, layout, tableLayout,
+  principalsOf, canLead, lastInSection,
 } from './sidebar-core.mjs';
+import {
+  skillInstalled, MEMBER_FORMAT, memberPanes, groupFolder, groupAccount, SESSION_FORMAT, paneSession,
+  startLine, reopenLine, startOptions, typeCmds, reopenCmds,
+} from './principal.mjs';
 
 const [TMUX_BIN, SOCK] = process.argv.slice(2);
 const PANE = process.env.TMUX_PANE;
@@ -26,10 +31,6 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const WINDOW_ID = /^@\d+$/;
 const ESC = '\x1b';
 
-const LIST_FORMAT = [
-  '#{window_id}', '#{window_active}', '#{@band_state}', '#{@band_tag}', '#{@band_since}',
-  '#{@band_wait}', '#{@band_model}', '#{@band_repo}', '#{@band_pr}', '#{@band_provider}', '#{@band_group}', '#{window_name}',
-].join('\t');
 const OWN_FORMAT = [
   '#{window_id}', '#{pane_width}', '#{window_panes}', '#{session_attached}',
   '#{window_active}', '#{window_zoomed_flag}', '#{window_width}', '#{@band_sidebar_width}',
@@ -106,8 +107,20 @@ let themeEpoch = 0;
 let scrollKey = null;
 let scrollActive = null;
 let scrollFocus = null;
+// Whether the principal skill is installed: with none, no group is offered one.
+let offer = skillInstalled();
+// { id, group } while the line of `group` asks whether to reopen window `id`.
+let asking = null;
+// { group, text, at }: why the last start or drop on a group's line did nothing.
+let notice = null;
+const NOTICE_MS = 5000;
 
 const size = () => ({ width: process.stdout.columns || sidebarWidth, height: process.stdout.rows || 24 });
+
+const slotState = () => ({ offer, asking: asking?.group ?? null, note: notice && Date.now() - notice.at < NOTICE_MS ? notice : null });
+// The one last drawn: a click is on what the line showed, so a refusal that
+// ran out since the last draw is still no button.
+let drawn = slotState();
 
 function quit() {
   if (quitting) return;
@@ -126,7 +139,8 @@ function draw() {
   const { width, height } = size();
   const now = Math.floor(Date.now() / 1000);
   const view = dragView(rows, drag, Date.now());
-  const lines = (zoomed ? renderTable : render)({ ...view, start: view.start ?? scrollStart(), width, height, confirm, focus, edit, light, now }).split('\n');
+  drawn = slotState();
+  const lines = (zoomed ? renderTable : render)({ ...view, start: view.start ?? scrollStart(), width, height, confirm, focus, edit, light, ...drawn, now }).split('\n');
   const key = `${zoomed}:${width}:${height}`;
   let out = '';
   if (key !== lastDrawKey) out += `${ESC}[2J`;
@@ -317,29 +331,31 @@ async function kickPrs() {
 
 // ---- name ----
 
-// A restore record (bin/band-record.sh, bin/band-restore) is five lines: cwd,
-// title, tag, CLAUDE_CONFIG_DIR, group. One written before 0.5.0 has four.
-function editRecord(session, index, value) {
+// A restore record (bin/band-record.sh, bin/band-restore) is six lines: cwd,
+// title, tag, CLAUDE_CONFIG_DIR, group, 1 for the group's principal. An older
+// one has the first four or five. `values` is { line index: text }.
+function editRecord(session, values) {
   if (!UUID.test(session)) return;
   const file = path.join(B, 'state', 'sessions', session);
   try {
     const rows = fs.readFileSync(file, 'utf8').split('\n');
     if (rows.length < 4) return;
-    while (rows.length < 6) rows.push('');
-    if (rows[index] === value) return;
-    rows[index] = value;
+    while (rows.length < 7) rows.push('');
+    if (Object.entries(values).every(([index, value]) => rows[index] === value)) return;
+    Object.assign(rows, values);
     fs.writeFileSync(`${file}.tmp`, rows.join('\n'));
     fs.renameSync(`${file}.tmp`, file);
   } catch { /* no record */ }
 }
 
-// `${session}\t${group}` last written to the record.
+// The session, group and role last written to the record.
 let recordedGroup = null;
-function noteGroup(session, group) {
-  const key = `${session}\t${group}`;
+function noteGroup(session, { id, group }) {
+  const lead = principalsOf(rows).get(group)?.id === id ? '1' : '';
+  const key = [session, group, lead].join('\t');
   if (key === recordedGroup) return;
   recordedGroup = key;
-  editRecord(session, 4, group);
+  editRecord(session, { 4: group, 5: lead });
 }
 
 // A window marked @band_unnamed takes the first prompt, then the ai title.
@@ -351,7 +367,7 @@ async function nameWindow(file) {
   if (naming.title) args.push(';', 'set-option', '-wu', '-t', ownWindow, '@band_unnamed');
   if ((await tmux(args)) === null) return;
   naming.written = name;
-  editRecord(line(await tmux(['show-options', '-wqv', '-t', ownWindow, '@band_session'])), 1, name);
+  editRecord(line(await tmux(['show-options', '-wqv', '-t', ownWindow, '@band_session'])), { 1: name });
 }
 
 // ---- width ----
@@ -428,7 +444,7 @@ async function toggleTheme() {
 
 // ---- scrolling ----
 
-const scrollStart = () => startOf({ rows, focus, key: scrollKey });
+const scrollStart = () => startOf({ rows, focus, key: scrollKey, offer, zoomed });
 
 // A change of active window to one outside the scrolled view drops the scroll.
 function followActive() {
@@ -437,17 +453,22 @@ function followActive() {
   scrollActive = active;
   const start = scrollStart();
   if (start === null || !active) return;
-  const shown = (zoomed ? tableLayout : layout)({ rows, height: size().height, start, focus });
-  if (!shown.some((s) => s.row?.id === active)) scrollKey = null;
+  const shown = (zoomed ? tableLayout : layout)({ rows, height: size().height, start, focus, offer });
+  if (!shown.some((s) => (s.row || s.principal)?.id === active)) scrollKey = null;
 }
 
 function scrollView(delta) {
   if (drag) return;
-  scrollKey = scrollBy({ rows, height: size().height, zoomed, focus, start: scrollStart(), delta });
+  scrollKey = scrollBy({ rows, height: size().height, zoomed, focus, start: scrollStart(), delta, offer });
   draw();
 }
 
 // ---- tick ----
+
+async function listRows() {
+  const listed = await tmux(['list-windows', '-t', '=band', '-F', LIST_FORMAT]);
+  return listed === null ? null : parseWindows(listed);
+}
 
 async function tickBody() {
   const epoch = zoomEpoch;
@@ -481,8 +502,9 @@ async function tickBody() {
   if (unnamed === '1' && transcript) await nameWindow(transcript).catch((e) => log(`name: ${e?.stack || e}`));
   if (active) inactiveTicks = 0;
   else if (inactiveTicks++ % 5 !== 0) return;
-  const listed = await tmux(['list-windows', '-t', '=band', '-F', LIST_FORMAT]);
-  if (listed !== null) rows = parseWindows(listed);
+  offer = skillInstalled();
+  const listed = await listRows();
+  if (listed !== null) rows = listed;
   // Two misses in a row: a rename's chained set-option can land between this
   // tick's two reads.
   if (listed !== null && focus && !rows.some((r) => r.group === focus)) {
@@ -502,7 +524,7 @@ async function tickBody() {
   if (listed !== null) followActive();
   const mine = rows.find((r) => r.id === ownWindow);
   if (listed !== null && mine) {
-    noteGroup(session, mine.group);
+    noteGroup(session, mine);
     if (mine.state === 'done' && pr.prevState !== undefined && pr.prevState !== 'done') pr.pending = true;
     pr.prevState = mine.state;
   }
@@ -511,6 +533,7 @@ async function tickBody() {
     mine.state = 'seen';
   }
   if (confirm !== null && !rows.some((r) => r.id === confirm)) confirm = null;
+  if (asking && !canLead(rows, rows.find((r) => r.id === asking.id), asking.group)) asking = null;
   if (drag && (dragExpired(drag, Date.now()) || !rows.some((r) => r.id === drag.id || headKey(r.group) === drag.id))) drag = null;
   draw();
 }
@@ -539,31 +562,125 @@ async function closeWindow(id) {
   await tmux(['kill-window', '-t', id]);
 }
 
+// Opens and selects a window with a sidebar. Returns its session pane's id,
+// or null when it did not open.
+async function openWindow({ name, dir, options }) {
+  const odd = dir.includes('#') || dir.endsWith(';');
+  const args = ['new-window', '-t', '=band:', '-n', name];
+  if (dir && !odd) args.push('-c', dir);
+  args.push('-P', '-F', '#{window_id} #{pane_id}');
+  // Without -c the window opens in the tmux client's cwd.
+  const made = await tmux(args, odd && fs.existsSync(dir) ? { cwd: dir } : {});
+  const m = /^(@\d+) (%\d+)$/.exec(line(made));
+  if (!m) return null;
+  await tmux(chain([['@band_since', String(Math.floor(Date.now() / 1000))], ...options].map(([key, value]) => ['set-option', '-w', '-t', m[1], key, value])));
+  const split = await tmux(['split-window', '-d', '-hb', '-l', String(sidebarWidth), '-t', m[2], process.execPath, process.argv[1], TMUX_BIN, SOCK]);
+  if (split !== null) return m[2];
+  await tmux(['kill-window', '-t', m[1]]);
+  return null;
+}
+
 async function newWindow() {
+  const dir = ownWindow ? line(await tmux(['display-message', '-p', '-t', `${ownWindow}.1`, '#{pane_current_path}'])) : '';
+  const group = rows.some((r) => r.group === focus) ? groupName(focus) : '';
+  await openWindow({ name: 'terminal', dir, options: [['@band_unnamed', '1'], ...(group ? [['@band_group', group]] : [])] });
+}
+
+// Runs one window-opening action at a time. With a `group`, a failure is
+// told on that group's line.
+async function once(action, group = '') {
+  if (opening) return;
   opening = true;
   try {
-    const dir = ownWindow ? line(await tmux(['display-message', '-p', '-t', `${ownWindow}.1`, '#{pane_current_path}'])) : '';
-    const odd = dir.includes('#') || dir.endsWith(';');
-    const args = ['new-window', '-t', '=band:', '-n', 'terminal'];
-    if (dir && !odd) args.push('-c', dir);
-    args.push('-P', '-F', '#{window_id} #{pane_id}');
-    // Without -c the window opens in the tmux client's cwd.
-    const made = await tmux(args, odd && fs.existsSync(dir) ? { cwd: dir } : {});
-    const m = /^(@\d+) (%\d+)$/.exec(line(made));
-    if (!m) return;
-    const group = rows.some((r) => r.group === focus) ? groupName(focus) : '';
-    await tmux(['set-option', '-w', '-t', m[1], '@band_since', String(Math.floor(Date.now() / 1000)), ';', 'set-option', '-w', '-t', m[1], '@band_unnamed', '1',
-      ...(group ? [';', 'set-option', '-w', '-t', m[1], '@band_group', group] : [])]);
-    const split = await tmux(['split-window', '-d', '-hb', '-l', String(sidebarWidth), '-t', m[2], process.execPath, process.argv[1], TMUX_BIN, SOCK]);
-    if (split === null) await tmux(['kill-window', '-t', m[1]]);
+    await action();
+  } catch (e) {
+    if (!group) throw e;
+    log(`principal: ${e?.stack || e}`);
+    tell(group, 'Could not start it');
   } finally {
     opening = false;
   }
 }
 
-async function click(x, y) {
+// ---- the principal of a group ----
+
+function tell(group, text) {
+  notice = { group, text, at: Date.now() };
+}
+
+// Opens a window in `group` and starts its principal there. Reads tmux again
+// first: another window's sidebar may have started one.
+async function startPrincipal(group) {
+  const now = (await listRows()) ?? [];
+  const ids = now.filter((r) => r.group === group).map((r) => r.id);
+  if (!ids.length || principalsOf(now).has(group)) return;
+  const members = memberPanes(await tmux(['list-panes', '-s', '-t', '=band', '-F', MEMBER_FORMAT]), ids);
+  const cwd = groupFolder(members);
+  const { config, tag } = groupAccount(members, now);
+  const pane = await openWindow({ name: 'principal', dir: cwd, options: startOptions({ group, tag }) });
+  if (pane) await tmux(chain(typeCmds(pane, startLine({ group, cwd, config }))));
+  else tell(group, 'Could not open a window');
+}
+
+// Whether process `pid` runs on terminal `tty`. The hooks' options outlive a
+// CLI that was killed.
+async function runsOn(tty, pid) {
+  const out = await run('ps', ['-o', 'tty=', '-p', pid], 2000);
+  return out !== null && `/dev/${out.trim()}` === tty;
+}
+
+// { now, found, text }: the windows, the session of window `id` and the line
+// that reopens it, when it can take the role in `group`; else null, and the
+// group's line says why.
+async function candidate(id, group) {
+  const refuse = (text) => {
+    tell(group, text);
+    return null;
+  };
+  const now = (await listRows()) ?? [];
+  if (!canLead(now, now.find((r) => r.id === id), group)) return refuse('Session is not idle');
+  const found = paneSession(await tmux(['display-message', '-p', '-t', `${id}.1`, SESSION_FORMAT]));
+  if (!found || !(await runsOn(found.tty, found.pid))) return refuse('No Claude session found');
+  if (!found.config) return refuse('Restart this session first');
+  if (!skillInstalled(found.config)) return refuse('No skill on this account');
+  // Without its folder it would come back in another one.
+  if (!fs.existsSync(found.folder)) return refuse('Its folder is gone');
+  return { now, found, text: reopenLine({ session: found.session, cwd: found.folder, config: found.config }) };
+}
+
+// A drop on a free line only asks. The reopened session runs without the
+// flags and environment it was started with, and what those were cannot be
+// read reliably from outside, so no session is taken as having none.
+async function offerRole(id, group) {
+  asking = null;
+  if (await candidate(id, group)) asking = { id, group };
+}
+
+// The restart, then the options, then the move in a tmux call of its own: a
+// move that fails leaves a principal in the wrong place in the list, not a
+// session in the group without the role.
+async function promote(id, group) {
+  const ready = await candidate(id, group);
+  if (!ready) return;
+  const { now, found, text } = ready;
+  const cmds = reopenCmds({ windowId: id, paneId: found.paneId, group, line: text, now: Math.floor(Date.now() / 1000) });
+  if ((await tmux(chain(cmds))) === null) {
+    tell(group, 'Could not reopen it');
+    return;
+  }
+  const args = lastInSection(now, id, group);
+  if (args) await tmux(chain(releaseCmds({ id, args, group: null }, { rows: now })));
+}
+
+function under(x, y) {
   const { width, height } = size();
-  const result = (zoomed ? hitTable : hit)({ x, y, rows, width, height, confirm, focus, light, start: scrollStart() });
+  return (zoomed ? hitTable : hit)({ x, y, rows, width, height, confirm, focus, light, start: scrollStart(), ...drawn });
+}
+
+async function click(x, y) {
+  const result = under(x, y);
+  const asked = asking;
+  if (result.kind !== 'none' && result.kind !== 'scroll') asking = null;
   switch (result.kind) {
     case 'scroll':
       scrollView(result.delta);
@@ -611,11 +728,21 @@ async function click(x, y) {
     case 'new':
       if (opening) return;
       confirm = null;
-      await newWindow();
+      await once(newWindow);
+      break;
+    case 'principal':
+      return select(result.id);
+    case 'start':
+      if (opening) return;
+      confirm = null;
+      await once(() => startPrincipal(result.group), result.group);
+      break;
+    case 'reopen':
+      if (asked) await once(() => promote(asked.id, asked.group), asked.group);
       break;
     default:
   }
-  if (!zoomed && !['collapse', 'new'].includes(result.kind)) await focusSession(ownWindow);
+  if (!zoomed && !['collapse', 'new', 'start'].includes(result.kind)) await focusSession(ownWindow);
   await tick();
   draw();
 }
@@ -623,6 +750,7 @@ async function click(x, y) {
 // press() takes every `select` hit, so click() never sees one.
 async function select(id) {
   confirm = null;
+  asking = null;
   await setZoom(false);
   await tmux(['select-window', '-t', id]);
   await focusSession(id);
@@ -638,11 +766,10 @@ function press(x, y) {
     draw();
     return Promise.resolve();
   }
-  const { width, height } = size();
-  const result = (zoomed ? hitTable : hit)({ x, y, rows, width, height, confirm, focus, light, start: scrollStart() });
+  const result = under(x, y);
   if (result.kind !== 'select' && result.kind !== 'rename') return click(x, y);
   const id = result.kind === 'rename' ? headKey(result.group) : result.id;
-  drag = dragBegin({ id, y, rows, height, zoomed, now: Date.now(), focus, start: scrollStart() });
+  drag = dragBegin({ id, y, rows, height: size().height, zoomed, now: Date.now(), focus, start: scrollStart(), offer });
   return Promise.resolve();
 }
 
@@ -661,8 +788,15 @@ async function release() {
     startEdit(end.group);
     return;
   }
+  if (end.kind === 'promote') {
+    confirm = null;
+    await once(() => offerRole(end.id, end.group), end.group);
+    if (!zoomed) await focusSession(ownWindow);
+    await tick();
+  }
   if (end.kind === 'move') {
     confirm = null;
+    asking = null;
     const cmds = releaseCmds(end, { rows, focus });
     const group = end.created ? groupName(end.group) : '';
     if (cmds.length) await tmux(chain(cmds));
@@ -683,6 +817,7 @@ async function release() {
 // rename click does not hand it back to the session pane.
 function startEdit(group) {
   confirm = null;
+  asking = null;
   editEpoch++;
   edit = { group, text: group };
   draw();

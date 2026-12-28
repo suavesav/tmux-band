@@ -40,17 +40,17 @@ test('install copies the files, writes hooks.json and links bin/', (t) => {
   const s = sandbox(t);
   const r = s.run();
   assert.equal(r.status, 0, r.stderr);
-  for (const f of ['band-new', 'band-attach', 'band-restore', 'band-state.sh', 'band-record.sh']) {
+  for (const f of ['band-new', 'band-attach', 'band-restore', 'band-section', 'band-state.sh', 'band-record.sh']) {
     assert.ok(fs.statSync(path.join(s.B, 'bin', f)).mode & 0o100, `${f} is executable`);
   }
-  for (const f of ['band', 'band-new', 'band-attach', 'band-restore']) {
+  for (const f of ['band', 'band-new', 'band-attach', 'band-restore', 'band-section']) {
     assert.equal(fs.readlinkSync(path.join(s.home, '.local/bin', f)), path.join(s.B, 'bin', f));
   }
   for (const f of ['band-state.sh', 'band-record.sh']) {
     assert.ok(!fs.existsSync(path.join(s.home, '.local/bin', f)), `${f} is not linked`);
   }
   for (const f of fs.readdirSync(path.join(SRC, 'bin'))) assert.ok(fs.existsSync(path.join(s.B, 'bin', f)), `bin/${f} copied`);
-  for (const f of ['sidebar.mjs', 'sidebar-core.mjs', 'hooks.mjs', 'tmux.conf', 'install.sh', 'hooks.json', 'state']) {
+  for (const f of ['sidebar.mjs', 'sidebar-core.mjs', 'principal.mjs', 'section.mjs', 'skills/principal/SKILL.md', 'hooks.mjs', 'tmux.conf', 'install.sh', 'hooks.json', 'state']) {
     assert.ok(fs.existsSync(path.join(s.B, f)), f);
   }
   assert.equal(fs.existsSync(path.join(s.B, 'VERSION')), fs.existsSync(path.join(SRC, 'VERSION')));
@@ -196,6 +196,54 @@ test('--uninstall removes only band hooks and band links, and leaves B', (t) => 
   assert.ok(fs.existsSync(path.join(s.B, 'hooks.json')));
 });
 
+const skill = (s, dir = '.claude') => path.join(s.home, dir, 'skills', 'principal');
+const linkOf = (file) => { try { return fs.readlinkSync(file); } catch { return null; } };
+
+test('an install adds no skill; band principal install links it into each account, and uninstall takes it out', (t) => {
+  const s = sandbox(t);
+  for (const dir of ['.claude-work', '.claude-empty']) fs.mkdirSync(path.join(s.home, dir));
+  fs.writeFileSync(s.settings('.claude-work'), '{}');
+  assert.equal(s.run().status, 0);
+  assert.ok(!fs.existsSync(path.join(s.home, '.claude', 'skills')));
+  const band = (...args) => spawnSync('bash', [path.join(s.B, 'bin', 'band'), ...args], { encoding: 'utf8', env: { PATH: process.env.PATH, HOME: s.home, BAND_HOME: s.B } });
+  for (let i = 0; i < 2; i++) {
+    const r = band('principal', 'install');
+    assert.equal(r.status, 0, r.stderr);
+    for (const dir of ['.claude', '.claude-work']) assert.equal(linkOf(skill(s, dir)), path.join(s.B, 'skills', 'principal'), dir);
+  }
+  assert.ok(fs.readFileSync(path.join(skill(s), 'SKILL.md'), 'utf8').includes('band section'));
+  assert.ok(!fs.existsSync(path.join(s.home, '.claude-empty', 'skills')));
+  assert.equal(band('principal', 'uninstall').status, 0);
+  for (const dir of ['.claude', '.claude-work']) assert.equal(linkOf(skill(s, dir)), null, dir);
+  assert.ok(fs.existsSync(path.join(s.B, 'skills', 'principal', 'SKILL.md')));
+  assert.equal(band('principal').status, 2);
+});
+
+test("a principal skill that is not band's is never replaced or removed", (t) => {
+  const s = sandbox(t);
+  assert.equal(s.run().status, 0);
+  fs.mkdirSync(skill(s), { recursive: true });
+  fs.writeFileSync(path.join(skill(s), 'SKILL.md'), 'mine');
+  fs.mkdirSync(path.join(s.home, '.claude-work', 'skills'), { recursive: true });
+  fs.writeFileSync(s.settings('.claude-work'), '{}');
+  fs.symlinkSync('/somewhere/else', skill(s, '.claude-work'));
+  const r = s.run(['--principal']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stderr, /not band's, left alone/);
+  for (const args of [['--no-principal'], ['--uninstall']]) assert.equal(s.run(args).status, 0);
+  assert.equal(fs.readFileSync(path.join(skill(s), 'SKILL.md'), 'utf8'), 'mine');
+  assert.equal(linkOf(skill(s, '.claude-work')), '/somewhere/else');
+});
+
+test('--uninstall takes the skill link out too', (t) => {
+  const s = sandbox(t);
+  assert.equal(s.run().status, 0);
+  assert.equal(s.run(['--principal']).status, 0);
+  assert.equal(linkOf(skill(s)), path.join(s.B, 'skills', 'principal'));
+  assert.equal(s.run(['--uninstall']).status, 0);
+  assert.equal(linkOf(skill(s)), null);
+});
+
 test('--uninstall honours the BAND_NO_* flags and exits 1 on invalid JSON', (t) => {
   const s = sandbox(t);
   assert.equal(s.run().status, 0);
@@ -251,4 +299,22 @@ test('with no Claude settings folder the installer says no hooks were added', (t
   const r = s.run();
   assert.equal(r.status, 0);
   assert.match(r.stderr, /no hooks were added/);
+});
+
+test("uninstall takes band's skill link out of an account without settings.json, and one that names the folder by another path", (t) => {
+  const s = sandbox(t);
+  fs.mkdirSync(path.join(s.home, '.claude-work'), { recursive: true });
+  fs.writeFileSync(s.settings('.claude-work'), '{}');
+  assert.equal(s.run().status, 0);
+  const alias = path.join(s.root, 'alias');
+  fs.symlinkSync(s.B, alias);
+  assert.equal(s.run(['--principal'], { BAND_HOME: alias }).status, 0);
+  assert.equal(linkOf(skill(s, '.claude-work')), path.join(alias, 'skills', 'principal'));
+  // A link of the user's own that leads to band's skill through another folder is not band's.
+  fs.mkdirSync(path.join(s.home, '.claude-own', 'skills'), { recursive: true });
+  fs.symlinkSync(skill(s), skill(s, '.claude-own'));
+  fs.rmSync(s.settings('.claude-work'));
+  assert.equal(s.run(['--uninstall']).status, 0);
+  for (const dir of ['.claude', '.claude-work']) assert.equal(linkOf(skill(s, dir)), null, dir);
+  assert.equal(linkOf(skill(s, '.claude-own')), skill(s));
 });

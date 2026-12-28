@@ -5,7 +5,7 @@ import {
   parseWindows, render, renderTable, layout, newLine, tableLayout, moveId, moveArgs, dragBegin, dragMove, dragEnd, dragView, dragExpired, DRAG_STALE_MS, widthStep, parseWidth, WIDTH_DEFAULT, WIDTH_MIN, WIDTH_MAX, hit, hitTable,
   needsConfirm, age, repoLabel, fit, textWidth, optionValue, nameOf, entryName, parsePrs, prValue, prBadge, prCell,
   listItems, groupName, newGroupName, GROUP_MAX, chain, releaseCmds, renameCmds, editInput, sectionMoves,
-  PROVIDER_MARKS, paneProvider, providerCmd, themeFooter, themeCmds, parseTheme, scrollBy, startOf,
+  PROVIDER_MARKS, paneProvider, providerCmd, themeFooter, themeCmds, parseTheme, scrollBy, startOf, lastInSection, canLead, LIST_FORMAT,
 } from '../sidebar-core.mjs';
 
 const vectors = JSON.parse(fs.readFileSync(new URL('./vectors.json', import.meta.url), 'utf8'));
@@ -24,7 +24,7 @@ const ALL = pick(0, 1, 2, 3, 4, 5);
 for (const c of vectors.cases) {
   test(`vector: ${c.name}`, () => {
     const draw = c.view === 'table' ? renderTable : render;
-    const extra = { dragging: c.dragging ?? null, drop: c.drop ?? null, focus: c.focus ?? null, edit: c.edit ?? null, light: c.light ?? false, start: c.start ?? null };
+    const extra = { dragging: c.dragging ?? null, drop: c.drop ?? null, focus: c.focus ?? null, edit: c.edit ?? null, light: c.light ?? false, start: c.start ?? null, offer: c.offer ?? false, asking: c.asking ?? null, note: c.note ?? null };
     const out = draw({ rows: pick(...c.rows), width: c.width, height: c.height, confirm: c.confirm, now: vectors.now, ...extra });
     assert.deepEqual(out.split('\n'), c.raw);
     assert.deepEqual(strip(out).split('\n'), c.text);
@@ -152,7 +152,7 @@ test('newLine is the line the new-session text is drawn on', () => {
   assert.equal(newLine({ rows: pick(0, 2, 3), height: 17 }), 12);
   assert.equal(newLine({ rows: pick(0), height: 40 }), 8);
   for (const c of vectors.cases.filter((v) => v.view === 'normal')) {
-    const at = newLine({ rows: pick(...c.rows), height: c.height, start: c.start ?? null, focus: c.focus ?? null });
+    const at = newLine({ rows: pick(...c.rows), height: c.height, start: c.start ?? null, focus: c.focus ?? null, offer: c.offer ?? false });
     if (at <= c.text.length) assert.equal(c.text[at - 1].trimEnd(), fit(' + new session', c.width).trimEnd(), c.name);
   }
 });
@@ -177,7 +177,7 @@ test('moveId puts a row where another is; moveArgs names the tmux move for it', 
   assert.equal(moveArgs(ids, '@9'), null);
 });
 
-const mk = (over) => ({ id: '@0', active: false, state: '', tag: '', since: 0, wait: '', model: '', repo: '', pr: '', group: '', name: '', ...over });
+const mk = (over) => ({ id: '@0', active: false, state: '', tag: '', since: 0, wait: '', model: '', repo: '', pr: '', group: '', principal: false, name: '', ...over });
 const SIX = Array.from({ length: 6 }, (_, i) => mk({ id: `@${i + 1}`, active: i === 1, name: `w${i + 1}` }));
 const ids = (rows) => rows.map((r) => r.id);
 const keys = (items) => items.map((i) => i.key);
@@ -380,19 +380,30 @@ test('hitTable', () => {
   assert.deepEqual(hitTable({ x: 14, y: 24, rows: ALL, width: 30, height: 24, confirm: null }), { kind: 'none', id: null });
 });
 
+test('LIST_FORMAT has one column per parseWindows field, the principal before the name', () => {
+  assert.equal(LIST_FORMAT.split('\t').length, 13);
+  assert.deepEqual(LIST_FORMAT.split('\t').slice(-3), ['#{@band_group}', '#{@band_principal}', '#{window_name}']);
+});
+
+test('parseWindows reads the principal flag: 1 is true and anything else false', () => {
+  const flag = (value) => parseWindows(`@1\t0\t\t\t\t\t\t\t\t\tg\t${value}\tw`)[0].principal;
+  assert.equal(flag('1'), true);
+  for (const bad of ['', '0', 'true', 'yes', ' 1']) assert.equal(flag(bad), false, bad);
+});
+
 test('parseWindows', () => {
   const out = [
-    '@1\t1\tinput\twork\t1763298140\tplan approval\topus · plan\tetl · main\t412:o:f\tcodex\tweb\tplan the importer',
-    '@2\t0\t\t\t\t\t\t\t\t\t\tname\twith\ttabs',
+    '@1\t1\tinput\twork\t1763298140\tplan approval\topus · plan\tetl · main\t412:o:f\tcodex\tweb\t1\tplan the importer',
+    '@2\t0\t\t\t\t\t\t\t\t\t\t\tname\twith\ttabs',
     'not a window\t1',
-    '@x\t1\tdone\t\t5\t\t\t\t\t\t\tbad id',
-    '@3\t0\tdone\tt\u0007ag\t12x\t\t\t\t\tclaude\tg\u0007x\tbe\u001bll',
+    '@x\t1\tdone\t\t5\t\t\t\t\t\t\t\tbad id',
+    '@3\t0\tdone\tt\u0007ag\t12x\t\t\t\t\tclaude\tg\u0007x\ttrue\tbe\u001bll',
     '',
   ].join('\n');
   assert.deepEqual(parseWindows(out), [
-    { id: '@1', active: true, state: 'input', tag: 'work', since: 1763298140, wait: 'plan approval', model: 'opus · plan', repo: 'etl · main', pr: '412:o:f', provider: 'codex', group: 'web', name: 'plan the importer' },
-    { id: '@2', active: false, state: '', tag: '', since: 0, wait: '', model: '', repo: '', pr: '', provider: '', group: '', name: 'name with tabs' },
-    { id: '@3', active: false, state: 'done', tag: 'tag', since: 0, wait: '', model: '', repo: '', pr: '', provider: 'claude', group: 'gx', name: 'bell' },
+    { id: '@1', active: true, state: 'input', tag: 'work', since: 1763298140, wait: 'plan approval', model: 'opus · plan', repo: 'etl · main', pr: '412:o:f', provider: 'codex', group: 'web', principal: true, name: 'plan the importer' },
+    { id: '@2', active: false, state: '', tag: '', since: 0, wait: '', model: '', repo: '', pr: '', provider: '', group: '', principal: false, name: 'name with tabs' },
+    { id: '@3', active: false, state: 'done', tag: 'tag', since: 0, wait: '', model: '', repo: '', pr: '', provider: 'claude', group: 'gx', principal: false, name: 'bell' },
   ]);
   assert.deepEqual(parseWindows(''), []);
 });
@@ -400,7 +411,7 @@ test('parseWindows', () => {
 // ---- provider marks ----
 
 test('parseWindows keeps only a provider PROVIDER_MARKS owns', () => {
-  const line = (provider) => `@1\t0\t\t\t\t\t\t\t\t${provider}\t\tw`;
+  const line = (provider) => `@1\t0\t\t\t\t\t\t\t\t${provider}\t\t\tw`;
   const provider = (value) => parseWindows(line(value))[0].provider;
   assert.deepEqual(['claude', 'codex', 'opencode'].map(provider), ['claude', 'codex', 'opencode']);
   for (const bad of ['', 'gemini', 'Claude', ' codex', 'toString', '__proto__', 'constructor', 'hasOwnProperty']) assert.equal(provider(bad), '', bad);
@@ -1091,4 +1102,236 @@ test('a group head being renamed is drawn even when the scroll would leave it ou
   const out = lines({ rows, width: 30, height: 24, start: 0, edit: { group: 'group 1', text: 'group 1' } });
   assert.ok(out.some((l) => l.includes('group 1')), out.join('\n'));
   assert.ok(!lines({ rows, width: 30, height: 24, start: 0 }).some((l) => l.includes('group 1')), 'without the edit the scroll holds');
+});
+
+// ---- principal ----
+
+const NOW = 100_000;
+const LED = [
+  mk({ id: '@1', state: 'done', since: NOW - 60, provider: 'claude', name: 'Loose' }),
+  mk({ id: '@2', state: 'working', since: NOW - 60, provider: 'claude', group: 'app', name: 'Worker' }),
+  mk({ id: '@3', state: 'input', since: NOW - 60, provider: 'claude', group: 'app', principal: true, name: 'Lead' }),
+  mk({ id: '@4', state: 'seen', since: NOW - 60, provider: 'claude', group: 'infra', name: 'Fence' }),
+];
+const LED_VIEW = { rows: LED, width: 32, height: 40, now: NOW, offer: true };
+const APP_LINE = 9;
+const INFRA_LINE = 16;
+
+test('a section line shows its principal or offers one, and the principal has no row of its own', () => {
+  const out = lines(LED_VIEW);
+  assert.equal(out[APP_LINE - 1], ' ♚ principal ● needs input 1m ✕ ');
+  assert.equal(out[INFRA_LINE - 1].trimEnd(), ' ♔ start principal');
+  assert.equal(out.some((l) => l.includes('Lead')), false);
+  assert.equal(out[1].trim(), '1 needs input', 'a waiting principal is counted');
+  assert.equal(out.filter((l) => l.includes('♔') || l.includes('♚')).length, 2, 'ungrouped sessions are offered none');
+});
+
+test('a list drawn without the offer shows no principal and lists a flagged session as a row', () => {
+  const out = lines({ ...LED_VIEW, offer: false });
+  assert.equal(out.some((l) => /[♔♚]/.test(l)), false);
+  assert.ok(out.some((l) => l.includes('Lead')));
+});
+
+test('a second flagged session in one section stays a row, so it cannot disappear', () => {
+  const rows = [...LED, mk({ id: '@5', state: 'done', provider: 'claude', group: 'app', principal: true, name: 'Second' })];
+  const out = lines({ ...LED_VIEW, rows });
+  assert.ok(out.some((l) => l.includes('Second')));
+  assert.equal(out.filter((l) => l.includes('♚')).length, 1);
+});
+
+test('the principal line keeps the width at every size, dropping the age before the state', () => {
+  for (let width = 8; width <= 60; width++) {
+    for (const extra of [{}, { asking: 'infra' }, { confirm: '@3' }, { note: { group: 'infra', text: 'Session is not idle' } }]) {
+      for (const line of lines({ ...LED_VIEW, ...extra, width })) assert.equal(textWidth(line), width);
+    }
+  }
+  assert.equal(lines({ ...LED_VIEW, width: 29 })[APP_LINE - 1], ' ♚ principal ● needs input ✕ ');
+});
+
+test('hit agrees with render on a running principal: open, close, and the confirm it needs', () => {
+  const at = (x, extra = {}) => hit({ ...LED_VIEW, ...extra, x, y: APP_LINE });
+  assert.deepEqual(at(5), { kind: 'principal', id: '@3' });
+  assert.deepEqual(at(32), { kind: 'close', id: '@3' });
+  const asked = lines({ ...LED_VIEW, confirm: '@3' })[APP_LINE - 1];
+  assert.deepEqual(at(asked.indexOf('yes') + 1, { confirm: '@3' }), { kind: 'yes', id: '@3' });
+  assert.deepEqual(at(asked.indexOf('no', 12) + 1, { confirm: '@3' }), { kind: 'no', id: '@3' });
+  assert.deepEqual(at(2, { confirm: '@3' }), { kind: 'none', id: null });
+});
+
+test('hit agrees with render on a free line: only the label starts one, and the reopen question takes yes or no', () => {
+  const at = (x, extra = {}) => hit({ ...LED_VIEW, ...extra, x, y: INFRA_LINE });
+  const label = lines(LED_VIEW)[INFRA_LINE - 1].trimEnd().length;
+  assert.deepEqual(at(label), { kind: 'start', id: null, group: 'infra' });
+  assert.deepEqual(at(label + 1), { kind: 'none', id: null });
+  const asked = lines({ ...LED_VIEW, asking: 'infra' })[INFRA_LINE - 1];
+  assert.equal(asked.trimEnd(), ' Reopen, no flags?  yes   no');
+  const kinds = (word) => [0, word.length - 1].map((i) => at(asked.lastIndexOf(word) + 1 + i, { asking: 'infra' }).kind);
+  assert.deepEqual(kinds('yes'), ['reopen', 'reopen']);
+  assert.deepEqual(kinds('no'), ['stay', 'stay']);
+  assert.equal(at(3, { asking: 'infra' }).kind, 'none', 'the question never starts a new one');
+});
+
+test('the reopen question shows a whole yes and no, both clickable, at every sidebar width', () => {
+  for (let width = WIDTH_MIN; width <= WIDTH_MAX; width++) {
+    const opts = { ...LED_VIEW, width, asking: 'infra' };
+    const asked = lines(opts)[INFRA_LINE - 1];
+    const kinds = [...asked].map((_, i) => hit({ ...opts, x: i + 1, y: INFRA_LINE }).kind);
+    const under = (kind) => [...asked].filter((_, i) => kinds[i] === kind).join('');
+    assert.deepEqual([under('reopen'), under('stay')], ['yes', 'no'], `width ${width}`);
+    assert.equal(kinds.includes('start'), false);
+  }
+});
+
+test('a line that says why a drop was refused starts nothing', () => {
+  const note = { group: 'infra', text: 'Session is not idle' };
+  for (let x = 1; x <= 32; x++) assert.equal(hit({ ...LED_VIEW, note, x, y: INFRA_LINE }).kind, 'none');
+  assert.equal(hit({ ...LED_VIEW, note: { ...note, group: 'other' }, x: 3, y: INFRA_LINE }).kind, 'start');
+});
+
+test('every line under a principal line still hits what is drawn there', () => {
+  const out = lines(LED_VIEW);
+  const line = (text) => out.findIndex((l) => l.includes(text)) + 1;
+  assert.deepEqual(hit({ ...LED_VIEW, x: 4, y: line('Worker') }), { kind: 'select', id: '@2' });
+  assert.deepEqual(hit({ ...LED_VIEW, x: 4, y: line('Fence') }), { kind: 'select', id: '@4' });
+  assert.equal(hit({ ...LED_VIEW, x: 4, y: line('+ new session') }).kind, 'new');
+});
+
+function dragPath(id, from, to, rows = LED) {
+  let drag = dragBegin({ id, y: from, rows, height: 40, now: 0, offer: true });
+  const step = to > from ? 1 : -1;
+  for (let y = from + step; y !== to + step; y += step) drag = dragMove(drag, { y, rows, height: 40, now: 1000 });
+  return drag;
+}
+
+test('a finished Claude session dragged down onto a free line takes the role, and the line does not move away from the pointer', () => {
+  const drag = dragPath('@1', 4, INFRA_LINE);
+  assert.equal(drag.drop, 'p:infra');
+  assert.deepEqual(dragEnd(drag, LED), { kind: 'promote', id: '@1', group: 'infra' });
+  const raw = render({ ...LED_VIEW, ...dragView(LED, drag, 1000) }).split('\n');
+  assert.equal(strip(raw[INFRA_LINE - 1]).trimEnd(), ' ♔ start principal');
+  assert.notEqual(raw[INFRA_LINE - 1], render(LED_VIEW).split('\n')[INFRA_LINE - 1], 'the line lights up');
+});
+
+test('a session dragged up onto its own section line takes the role; past the line it joins the section', () => {
+  assert.deepEqual(dragEnd(dragPath('@4', 18, INFRA_LINE), LED), { kind: 'promote', id: '@4', group: 'infra' });
+  const past = dragEnd(dragPath('@1', 4, 18), LED);
+  assert.equal(past.kind, 'move');
+  assert.equal(past.group, 'infra');
+});
+
+test('a session dragged out of its section and back to its place does nothing, from each of its lines', () => {
+  for (const from of [18, 19, 20]) {
+    let drag = dragBegin({ id: '@4', y: from, rows: LED, height: 40, now: 0, offer: true });
+    const path = [];
+    for (let y = from - 1; y >= 12; y--) path.push(y);
+    for (let y = 13; y <= from; y++) path.push(y);
+    for (const y of path) drag = dragMove(drag, { y, rows: LED, height: 40, now: 1000 });
+    assert.deepEqual(dragEnd(drag, LED), { kind: 'none' }, `line ${from}`);
+  }
+});
+
+test('a session dragged down over a free line and back to its place moves nothing', () => {
+  const rows = [LED[0], mk({ id: '@2', state: 'done', provider: 'claude', group: 'app', name: 'Worker' })];
+  for (const from of [3, 4, 5, 6]) {
+    for (const far of [from + 5, from + 12]) {
+      let drag = dragBegin({ id: '@1', y: from, rows, height: 40, now: 0, offer: true });
+      const path = [];
+      for (let y = from + 1; y <= far; y++) path.push(y);
+      for (let y = far - 1; y >= from; y--) path.push(y);
+      for (const y of path) drag = dragMove(drag, { y, rows, height: 40, now: 1000 });
+      // With the order never changed, the release is a click on the session.
+      assert.equal(dragEnd(drag, rows).kind, drag.moved ? 'none' : 'select', `line ${from}, down to ${far}`);
+      assert.deepEqual(drag.order, drag.home.order);
+    }
+  }
+});
+
+test('one line out and back changes nothing, for a session and for a section', () => {
+  const rows = [mk({ id: '@1', state: 'working', provider: 'claude', name: 'Loose' }), LED[1], LED[3]];
+  for (const [id, y, away] of [['@1', 6, 7], ['@1', 6, 9], ['g:infra', undefined, 3]]) {
+    const from = y ?? layout({ rows, height: 40, offer: true }).find((i) => i.key === id).top + 1;
+    const at = { rows, height: 40, now: 1000 };
+    const out = dragMove(dragBegin({ id, y: from, rows, height: 40, now: 0, offer: true }), { ...at, y: away });
+    assert.notDeepEqual(out.order, out.home.order, `${id} moves on the way out`);
+    const back = dragMove(out, { ...at, y: from });
+    assert.deepEqual(back.order, back.home.order);
+    assert.deepEqual(dragEnd(back, rows), { kind: 'none' }, `${id} from line ${from}`);
+  }
+});
+
+test("a drag back on the table's last line still scrolls down", () => {
+  const rows = Array.from({ length: 8 }, (_, i) => mk({ id: `@${i + 1}`, name: `s${i + 1}` }));
+  const at = { rows, height: 7, zoomed: true, now: 1000 };
+  const drag = dragBegin({ id: '@4', y: 7, rows, height: 7, zoomed: true, now: 0 });
+  assert.deepEqual([drag.start, drag.home.from, drag.home.to], [0, 7, 7]);
+  const back = dragMove(dragMove(drag, { ...at, y: 6 }), { ...at, y: 7 });
+  assert.equal(back.start, 1);
+  assert.equal(dragEnd(back, rows).kind, 'move');
+});
+
+test('a session dropped into a section that holds only its principal does not move the section', () => {
+  const rows = [LED[0], mk({ id: '@2', group: 'app', provider: 'claude' }), { ...LED[3], principal: true }];
+  const end = dragEnd({ ...dragBegin({ id: '@1', y: 4, rows, height: 40, now: 0, offer: true }), engaged: true, moved: true, order: ['g:app', '@2', 'g:infra', '@1'] }, rows);
+  assert.deepEqual([end.kind, end.group, end.args], ['move', 'infra', ['move-window', '-d', '-a', '-s', '@1', '-t', '@4']]);
+});
+
+test('a flagged session loses the role when it changes section, and keeps it when it moves within one', () => {
+  const cmds = (id, group) => releaseCmds({ id, args: null, group }, { rows: LED });
+  const drops = ['set-option', '-wu', '-t', '@3', '@band_principal'];
+  assert.deepEqual(cmds('@3', 'infra'), [['set-option', '-w', '-t', '@3', '@band_group', 'infra'], drops]);
+  assert.deepEqual(cmds('@3', ''), [['set-option', '-wu', '-t', '@3', '@band_group'], drops]);
+  assert.deepEqual(cmds('@3', null), []);
+  assert.deepEqual(cmds('@2', 'infra').length, 1);
+});
+
+test('a working, waiting, codex or terminal row never lights the line, and an occupied line takes nobody', () => {
+  for (const over of [{ state: 'working' }, { state: 'input' }, { state: '' }, { provider: 'codex' }, { provider: '' }]) {
+    const rows = [{ ...LED[0], ...over }, ...LED.slice(1)];
+    for (let to = 5; to <= 21; to++) assert.notEqual(dragPath('@1', 4, to, rows).drop, 'p:infra', JSON.stringify(over));
+  }
+  for (let to = 5; to <= 21; to++) assert.notEqual(dragPath('@1', 4, to).drop, 'p:app');
+  assert.equal(canLead(LED, LED[0], 'app'), false);
+  assert.equal(canLead(LED, LED[0], 'gone'), false);
+});
+
+test('a drop that stopped being possible while held does nothing', () => {
+  const drag = dragPath('@1', 4, INFRA_LINE);
+  const busy = LED.map((r) => (r.id === '@1' ? { ...r, state: 'working' } : r));
+  assert.deepEqual(dragEnd(drag, busy), { kind: 'none' });
+  const taken = LED.map((r) => (r.id === '@4' ? { ...r, principal: true } : r));
+  assert.deepEqual(dragEnd(drag, taken), { kind: 'none' });
+});
+
+test('a new principal goes last in its section, so an ungrouped one does not pull the section up the list', () => {
+  const rows = [mk({ id: '@1' }), mk({ id: '@2', group: 'a' }), mk({ id: '@3', group: 'b' }), mk({ id: '@4', group: 'b' })];
+  assert.deepEqual(lastInSection(rows, '@1', 'b'), ['move-window', '-d', '-a', '-s', '@1', '-t', '@4']);
+  assert.equal(lastInSection(rows, '@4', 'b'), null);
+});
+
+test('the expanded list puts the principal first in its section, named, and a press never drags it', () => {
+  const out = tableLines({ ...LED_VIEW, width: 120 });
+  const at = out.findIndex((l) => l.includes('♚ Lead'));
+  assert.ok(out[at - 1].includes('app ─'));
+  assert.ok(out[at + 1].includes('Worker'));
+  assert.deepEqual(hitTable({ rows: LED, width: 120, height: 40, x: 30, y: at + 1 }), { kind: 'principal', id: '@3' });
+  assert.deepEqual(hitTable({ rows: LED, width: 120, height: 40, x: 120, y: at + 1 }), { kind: 'close', id: '@3' });
+  assert.equal(out.some((l) => l.includes('♔')), false);
+});
+
+test('dragging a section with a principal moves the principal with it, and renaming carries it', () => {
+  assert.deepEqual(sectionMoves(LED, ['infra', 'app'], 'app').map((c) => c[4]), ['@2', '@3']);
+  assert.deepEqual(renameCmds({ rows: LED, group: 'app', text: 'web' }).map((c) => c[3]), ['@2', '@3']);
+});
+
+test('a drag between rows leaves the principal out of the order it sends tmux', () => {
+  const rows = [...LED.slice(0, 3), mk({ id: '@5', state: 'done', provider: 'claude', group: 'app', name: 'Other' }), LED[3]];
+  const drag = dragPath('@5', 16, 11, rows);
+  assert.equal(drag.order.includes('@3'), false);
+  assert.deepEqual(dragEnd(drag, rows).args, ['move-window', '-d', '-b', '-s', '@5', '-t', '@2']);
+});
+
+test('the view holds a section whose principal is the open window', () => {
+  const rows = [...Array.from({ length: 8 }, (_, i) => mk({ id: `@${i + 20}`, name: `r${i}` })), mk({ id: '@40', group: 'z', principal: true, active: true, provider: 'claude' })];
+  assert.ok(lines({ rows, width: 32, height: 24, now: NOW, offer: true }).some((l) => l.includes('♚ principal')));
+  assert.equal(startOf({ rows, key: 'g:z', offer: true }), 8);
 });

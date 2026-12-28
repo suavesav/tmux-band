@@ -4,6 +4,9 @@
 #   band new [...]       open a session (band-new: -n title -t tag -g group -C dir -- cmd)
 #   band attach          bring the band window forward
 #   band restore         reopen sessions a dead tmux server took with it
+#   band section [--watch]        list the other sessions of this window's group
+#   band principal install        let a group have a principal: adds its skill to Claude Code
+#   band principal uninstall      take the skill out again
 #   band install         set up (or update) ~/.local/share/band and the hooks
 #   band uninstall       remove the hooks and links
 #   band doctor          check what band needs
@@ -48,7 +51,7 @@ stale_note() {
   echo "band: this package is $(version "$ROOT") but $B is $(version "$B"). Run: band install" >&2
 }
 
-usage() { sed -n '2,10p' "$self" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,13p' "$self" | sed 's/^# \{0,1\}//'; }
 
 doctor() {
   ok=0
@@ -100,6 +103,11 @@ doctor() {
     line "✗" hooks "not in ~/.claude/settings.json; run: band install"
     ok=1
   fi
+  if grep -q 'band section' "$HOME/.claude/skills/principal/SKILL.md" 2>/dev/null; then
+    line "✓" principal "$HOME/.claude/skills/principal"
+  else
+    line "·" principal "off; to give a group a principal session: band principal install"
+  fi
   return $ok
 }
 
@@ -137,6 +145,17 @@ case $cmd in
   new) need_install; stale_note; exec "$B/bin/band-new" "$@" ;;
   attach) need_install; stale_note; exec "$B/bin/band-attach" "$@" ;;
   restore) need_install; stale_note; exec "$B/bin/band-restore" "$@" ;;
+  section) need_install; stale_note; exec "$B/bin/band-section" "$@" ;;
+  principal)
+    need_install
+    stale_note
+    case ${1:-} in
+      install) flag=--principal ;;
+      uninstall) flag=--no-principal ;;
+      *) echo "usage: band principal install | uninstall" >&2; exit 2 ;;
+    esac
+    BAND_HOME=$B exec bash "$B/install.sh" "$flag"
+    ;;
   install)
     if [ "$ROOT" = "$B" ]; then
       echo "band: $B is the installed copy. To update, rerun the installer you used (curl or brew upgrade), then band install." >&2
