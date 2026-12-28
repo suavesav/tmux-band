@@ -12,9 +12,13 @@ import {
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SESSION = 'a8decdf6-a6ac-454f-bfad-57c1360c4ab6';
 
-function tempDir(t, name) {
+// `stop` ends what still writes in the folder, before it is deleted.
+function tempDir(t, name, stop = () => {}) {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), name)));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
+  t.after(async () => {
+    await stop();
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+  });
   return dir;
 }
 
@@ -125,7 +129,10 @@ after(() => fs.rmSync(PS, { recursive: true, force: true }));
 
 // Runs the real sidebar against a tmux that answers from files, and that ps.
 function sidebar(t, { config = 'default', skills = ['.claude'], folder = null, start = null, pidTty = 'ttys042' } = {}) {
-  const dir = tempDir(t, 'band-principal-');
+  let child = null;
+  const dir = tempDir(t, 'band-principal-', async () => {
+    if (child && child.exitCode === null) await new Promise((done) => { child.once('exit', done); child.kill(); });
+  });
   const file = (name, text, mode = 0o644) => {
     fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
     fs.writeFileSync(path.join(dir, name), text, { mode });
@@ -162,15 +169,12 @@ esac
   for (const one of skills) file(`home/${one}/skills/principal/SKILL.md`, 'run band section');
   fs.mkdirSync(path.join(dir, 'home'), { recursive: true });
   fs.mkdirSync(path.join(dir, 'state'));
-  const child = spawn(process.execPath, [path.join(ROOT, 'sidebar.mjs'), bin, path.join(dir, 'state', 'tmux.sock')], {
+  child = spawn(process.execPath, [path.join(ROOT, 'sidebar.mjs'), bin, path.join(dir, 'state', 'tmux.sock')], {
     env: { ...process.env, HOME: path.join(dir, 'home'), PATH: `${PS}:${process.env.PATH}`, PS_TTY: pidTty, TMUX_PANE: '%10' },
   });
   let out = '';
   child.stdout.setEncoding('utf8');
   child.stdout.on('data', (d) => { out += d; });
-  t.after(async () => {
-    if (child.exitCode === null) await new Promise((done) => { child.once('exit', done); child.kill(); });
-  });
   const screen = () => {
     const now = [];
     for (const m of out.matchAll(/\x1b\[(\d+);1H([^]*?)(?=\x1b\[\d+;1H|$)/g)) now[Number(m[1])] = m[2].replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '');
