@@ -12,12 +12,21 @@ import {
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SESSION = 'a8decdf6-a6ac-454f-bfad-57c1360c4ab6';
 
-// `stop` ends what still writes in the folder, before it is deleted.
+// `stop` ends the program that uses the folder, before the folder is deleted.
+// What that program had started can still write a file for a moment. rmSync's
+// own retries do not see a new file on Node 20, so each try here is a new call.
 function tempDir(t, name, stop = () => {}) {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), name)));
   t.after(async () => {
     await stop();
-    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+    for (const end = Date.now() + 5000; ;) {
+      try {
+        return fs.rmSync(dir, { recursive: true, force: true });
+      } catch (e) {
+        if (e.code !== 'ENOTEMPTY' || Date.now() > end) throw e;
+      }
+      await new Promise((done) => setTimeout(done, 50));
+    }
   });
   return dir;
 }
